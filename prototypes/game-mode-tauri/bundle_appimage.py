@@ -24,7 +24,7 @@ APPIMAGE_TOOLS = (
     ('linuxdeploy-07333c6-x86_64.AppImage', 'tauri-apps/binary-releases', 'linuxdeploy-07333c6', 'linuxdeploy-x86_64.AppImage',
      576945544, '36a2d7e274d12e1050d0e9ecfe11d339ed54720b2bec464c286d53f8b07f5c62'),
     ('linuxdeploy-plugin-appimage.AppImage', 'linuxdeploy/linuxdeploy-plugin-appimage', 'continuous', 'linuxdeploy-plugin-appimage-x86_64.AppImage',
-     602435573, '49d6a17160675a6bd1781699aae6bdf7692d98552e02a3671d2183d10547842e'),
+     982063307, '04b51931f9c2625c5137e5c583d436908cfcbb83ca675558a0e539d23c1ebe13'),
     ('runtime-x86_64', 'AppImage/type2-runtime', 'continuous', 'runtime-x86_64',
      657374641, '617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46'),
 )

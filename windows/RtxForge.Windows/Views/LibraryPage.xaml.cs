@@ -458,7 +458,7 @@ public sealed partial class LibraryPage : Page
     {
         var selected = SelectedGames();
         var count = selected.Count;
-        var verb = IsUpdateSelection(count > 0 ? selected : Selection()) ? "Update" : "Install";
+        var verb = IsUpdateSelection(count > 0 ? selected : Selection()) ? "Update / Repair" : "Install";
         InstallText.Text = count > 0 ? $"{verb} Selected ({count})" : $"{verb} Features";
         RestoreText.Text = count > 0 ? $"Restore Selected ({count})" : "Restore Original Files";
         shell.SyncCompactDashboard(shell.Mode, ModeNrOnly.IsEnabled, InstallText.Text);

@@ -1,6 +1,6 @@
 """Action wording shared by the native Desktop and Game Mode views."""
 INSTALL = 'Install Features'
-UPDATE = 'Update Features'
+UPDATE = 'Update / Repair Features'
 RESTORE = 'Restore Original Files'
 UPDATE_DLSS = 'Update DLSS'
 REPAIR = 'Repair Feature Files'
@@ -18,7 +18,7 @@ def library(selected_count=0, adapt=False, pending=0, update=False):
     install, restore = (ADAPT, REMOVE_ADAPT) if adapt else (UPDATE if update else INSTALL, RESTORE)
     if selected_count:
         install, restore = ((f'Adapt Selected ({selected_count})', f'Remove Linux Setup ({selected_count})') if adapt else
-                            (f'{"Update" if update else "Install"} Selected ({selected_count})', f'Restore Selected ({selected_count})'))
+                            (f'{"Update / Repair" if update else "Install"} Selected ({selected_count})', f'Restore Selected ({selected_count})'))
     elif pending:
         install = f'{ADAPT} ({pending})'
     return install, restore, UPDATE_DLSS

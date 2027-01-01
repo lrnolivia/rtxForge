@@ -91,10 +91,10 @@ try{
  await expect(page.locator('.native-facts article')).toHaveCount(4);
  await expect(page.locator('.native-facts article').last()).toContainText('4×');
  await expect(page.locator('#overview-extras')).toContainText('RenoDX · ReShade · ReShade filters and presets · ReShade add-ons');
- await expect(page.getByRole('button',{name:'Update Features',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Update / Repair Features',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Install Features',exact:true})).toHaveCount(0);
  const update=page.waitForRequest(r=>r.url().endsWith('/api/engine')&&r.postDataJSON()?.method==='prepare_routes');
- await page.getByRole('button',{name:'Update Features',exact:true}).click();
+ await page.getByRole('button',{name:'Update / Repair Features',exact:true}).click();
  expect((await update).postDataJSON().params.operation).toBe('repair');
  await expect(page.getByRole('dialog')).toBeVisible();
  await expect(page.locator('.shell')).toHaveAttribute('inert','');

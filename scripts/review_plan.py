@@ -285,9 +285,9 @@ class ReviewedRoutes:
         if default_review:
             rows_out.append({'name': 'Library defaults', 'detail': 'Keep these tuning values for new installs: ' +
                              ', '.join(key.replace('_', ' ') + ': ' + str(value) for key, value in defaults.items())})
-        return {'token': token, 'title': 'Review Feature Updates' if operation == 'update' else 'Review selected changes',
-                'action': 'Update Features' if operation == 'update' else 'Apply reviewed changes',
-                'summary': 'Keep each game’s package, feature mode, tuning, and original backups.' if operation == 'update' else None,
+        return {'token': token, 'title': 'Review Updates / Repairs' if operation == 'update' else 'Review selected changes',
+                'action': 'Update / Repair' if operation == 'update' else 'Apply reviewed changes',
+                'summary': 'Repair changed owned files or update healthy installations; keep each game’s package, feature mode, tuning, and original backups.' if operation == 'update' else None,
                 'rows': rows_out, 'blocked': result['blocked'], 'warnings': result['warnings'],
                 'trust': '\n'.join(trusts) or None,
                 'supported': [{'token': offer['review']['token'], 'nr': offer['nr'], 'mfg': offer['mfg'],

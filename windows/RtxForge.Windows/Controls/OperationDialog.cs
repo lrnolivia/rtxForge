@@ -258,7 +258,7 @@ public sealed class OperationDialog
     string Title() => operation switch
     {
         "install" => "Review Installation",
-        "update" => "Review Feature Updates",
+        "update" => "Review Updates / Repairs",
         "repair" => "Review Feature Repair",
         "install-nr-addons" => "Review Split Render",
         "remove-nr-addons" => "Review Split Render removal",
@@ -416,7 +416,7 @@ public sealed class OperationDialog
     string ActionVerb() => operation switch
     {
         "install" => "Install",
-        "update" => "Update Features",
+        "update" => "Update / Repair",
         "repair" => "Repair",
         "install-nr-addons" => "Install Split Render",
         "remove-nr-addons" => "Remove Split Render",
@@ -538,7 +538,7 @@ public sealed class OperationDialog
         }
         if (operation == "update")
         {
-            yield return "Keep each game’s package, feature mode, tuning, and original backups.";
+            yield return "Repair changed owned files or update healthy installations; keep each game’s package, feature mode, tuning, and original backups.";
             yield break;
         }
         if (operation == "install" && (shell.Settings.RuntimeProvider == "feeder" || targets.All(g => g.IsFeeder)))
@@ -705,7 +705,7 @@ public sealed class OperationDialog
     string ProgressVerb() => operation switch
     {
         "install" => "Installing",
-        "update" => "Updating",
+        "update" => "Updating / Repairing",
         "repair" => "Repairing",
         "install-nr-addons" => "Installing Split Render",
         "remove-nr-addons" => "Removing Split Render",

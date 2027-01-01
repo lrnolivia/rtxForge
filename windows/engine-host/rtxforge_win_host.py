@@ -457,7 +457,20 @@ def _prepare_request(params):
         # Installed Feeder games keep their presets in their own ReShade.ini,
         # whichever package is selected for new installs.
         params = dict(params, mode='nr-only', settings=dict(params.get('settings') or {}, runtime_provider='feeder'))
-    if (params.get('settings') or {}).get('runtime_provider') == 'skynizz':
+    if params.get('operation') == 'update':
+        # Update/repair follows each installed package and mode, not the
+        # library's currently selected installation defaults.
+        import skynizz_provider
+        selected = []
+        for row in params['rows']:
+            current = dict(row)
+            if current.get('installed') and current.get('runtime_provider') == 'skynizz':
+                skynizz_provider.scan_rows([current], current.get('feature_mode'))
+            elif 'package_blocked' in current:
+                current['blocked'] = current['package_blocked']
+            selected.append(current)
+        params = dict(params, rows=selected)
+    elif (params.get('settings') or {}).get('runtime_provider') == 'skynizz':
         import skynizz_provider
         # Presentation flags belong to the requested mode. Fresh engine game
         # inspection still owns all capability/ownership and anti-cheat checks.

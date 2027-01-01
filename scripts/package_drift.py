@@ -30,7 +30,7 @@ def summary(files):
     return f"{lead} ({names}). Repair puts back rtxForge's copy; your settings are kept."
 
 
-def check(e, target):
+def check(e, target, *, fresh=False):
     """Changed or missing owned files of an active install, or None when unknown."""
     target = t.safe(target)
     baseline = e.load_baseline(target, readonly=True)
@@ -48,7 +48,7 @@ def check(e, target):
         if not path.is_file():
             files.append({'name': name, 'fix': 'missing'})
             continue
-        actual = file_stamps.known(path)
+        actual = file_stamps.digest(path) if fresh else file_stamps.known(path)
         if actual is None:
             unknown.append(path)
         elif actual != expected:

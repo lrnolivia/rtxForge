@@ -52,7 +52,7 @@ export function operationStep(state:FlowState,games:Game[],icon:Icon) {
 }
 const stepActions:Record<string,string> = {
  install:'Install', 'install-nr-addons':'Install', 'remove-nr-addons':'Remove',
- update:'Update Features', 'update-dlss':'Update DLSS', uninstall:'Restore', adopt:'Adopt', 'adopt-clean':'Install',
+ update:'Update / Repair Features', 'update-dlss':'Update DLSS', uninstall:'Restore', adopt:'Adopt', 'adopt-clean':'Install',
  'overlay-update-report':'Update Overlays', repair:'Repair',
 };
 export function flowSteps(kind:string,phase:'start'|'review'|'apply',chooseGames=false) {

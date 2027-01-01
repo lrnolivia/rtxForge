@@ -228,7 +228,7 @@
                 </StackPanel>
                 <StackPanel x:Name="HeroActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
                     <Button x:Name="InstallButton" Style="{StaticResource AccentButtonStyle}" Click="OnInstallFeatures"
-                            ToolTipService.ToolTip="Review feature installation for selected games or the current view. Incompatible games are skipped.">
+                            ToolTipService.ToolTip="Review installation, updates or repairs for selected games or the current view. Incompatible games are skipped.">
                         <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE896;" FontSize="14" /><TextBlock x:Name="InstallText" Text="Install Features" /></StackPanel>
                     </Button>
                     <Button x:Name="RestoreButton" Click="OnRestoreOriginal" AutomationProperties.Name="Restore Original Files"

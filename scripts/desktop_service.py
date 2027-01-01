@@ -278,10 +278,11 @@ class DesktopService:
     def _prepare_feature_update(self, rows, settings):
         from collections import defaultdict
         import feeder_provider
+        import package_drift
         import vulkan_app
 
         groups = defaultdict(list)
-        review = dict(kind='feature-update', operation='update', title='Review feature updates',
+        review = dict(kind='feature-update', operation='update', title='Review feature updates and repairs',
                       plans=[], rows=[], blocked=[], companions=[])
         roots = []
         for row in rows:
@@ -301,24 +302,42 @@ class DesktopService:
             elif mode not in ('nr-only', 'nr-mfg', 'mfg-only'):
                 reason = 'The installed feature mode could not be verified'
             else:
-                groups[provider, mode].append(row)
-                continue
+                # Check the exact installation again: scan hashes may not have
+                # finished, or another updater may have changed files since scan.
+                try:
+                    if provider == 'feeder':
+                        found = feeder_provider.inspect(engine_bridge.module(self.config), row, cached=False, tolerate=True)
+                        drift = found.get('drift') if found.get('managed') else []
+                    elif provider == 'vulkan-native':
+                        drift = []
+                    else:
+                        engine = engine_bridge.module(self.config, provider, mode)
+                        game = engine_bridge.game(engine, row)
+                        drift = package_drift.check(engine, game.target_dir, fresh=True)
+                    action = 'repair' if drift else 'update'
+                    groups[provider, mode, action].append(row)
+                    continue
+                except (OSError, ValueError, RuntimeError) as error:
+                    reason = str(error)
             review['blocked'].append(dict(name=row['name'], game=row['game'], reason=reason))
 
-        for (provider, mode), games in groups.items():
+        for (provider, mode, action), games in groups.items():
             values = dict(settings, runtime_provider=provider, upgrade_skynizz_bridge=False,
                           operation_scope=None, apply_requested_presets=False, nr_runtime=None)
             try:
                 if provider in ('feeder', 'vulkan-native'):
                     route = feeder_provider if provider == 'feeder' else vulkan_app
-                    part = route.prepare(self.config, games, mode, 'update', values, engine_bridge.module(self.config))
+                    part = route.prepare(self.config, games, mode, action, values, engine_bridge.module(self.config))
                 else:
-                    part = engine_bridge.prepare(self.config, games, mode, 'repair', values, package_update=True)
+                    part = engine_bridge.prepare(self.config, games, mode, 'repair', values, package_update=action == 'update')
             except (OSError, ValueError, RuntimeError) as error:
                 review['blocked'].extend(dict(name=row['name'], game=row['game'], reason=str(error)) for row in games)
                 continue
             review['blocked'].extend(part['blocked'])
             if part['rows']:
+                if action == 'repair':
+                    for entry in part['rows']:
+                        entry['summary'] = 'Repair owned feature files; keep your saved tuning. ' + (entry.get('summary') or '')
                 review['companions'].append(part)
                 review['plans'].extend(part['plans'])
                 review['rows'].extend(part['rows'])

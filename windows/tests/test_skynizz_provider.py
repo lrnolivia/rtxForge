@@ -140,12 +140,32 @@ def pinned_download(url,*args,**kwargs):
 with patch.object(engine_bridge,'providers',lambda: original_pins() | {'skynizz':next_release}), patch.object(packages,'download',pinned_download):
     params={'rows':[scan(updated),scan(untouched)],'mode':'mfg-only','operation':'update',
             'settings':settings | {'runtime_provider':'y4my','nr_on_launch':False,'nr_runtime':'ignore-library-model.dll'}}
+    # A separate game was modified by an external updater after its scan.
+    # The same review must repair it, update the healthy game, and skip a fresh game.
+    drifted=game('External updater fixture')
+    run(prepare(drifted))
+    stale_row=scan(drifted)
+    drift_helper=drifted/'nvngx.dll_dlssnr.dll'
+    original_helper=drift_helper.read_bytes()
+    drift_ini=(drifted/'OptiScaler.ini').read_bytes()
+    replaced_bytes=fixtures.pe()+b'external updater'
+    drift_helper.write_bytes(replaced_bytes)
+    params['rows'].append(stale_row)
     checked=host.review_prepare(params)
     assert len(checked['steps'])==1 and checked['blocked'][0]['reason']=='No features installed',checked
     step=checked['steps'][0]['review']
-    assert step['rows'][0]['summary']=='Skynizz v1.3.0 → v1.3.1',step
-    assert files(updated)==current_files
+    by_name={row['name']:row for row in step['rows']}
+    assert by_name['Update fixture']['summary']=='Skynizz v1.3.0 → v1.3.1',step
+    assert 'Repair owned feature files' in by_name['External updater fixture']['summary'],step
+    assert 'backup' in by_name['External updater fixture']['detail'],step
+    assert files(updated)==current_files and drift_helper.read_bytes()==replaced_bytes
     host.execute({'token':step['token']})
+    assert drift_helper.read_bytes()==original_helper
+    assert (drifted/'OptiScaler.ini').read_bytes()==drift_ini
+    assert baseline(drifted)['archive']['release']['tag']==release['tag']
+    kept=list((module(service.config).state_dir_for(drifted)/'repair-kept').glob('*/nvngx.dll_dlssnr.dll'))
+    assert len(kept)==1 and kept[0].read_bytes()==replaced_bytes
+    params['rows'].pop()
     after=baseline(updated)
     assert after['archive']['release']['tag']==next_tag and after['feature_mode']=='nr-only',after
     assert after['nr_runtime']['sha256']==record['nr_runtime']['sha256'] and after['nr_on_launch'] is True,after
@@ -562,10 +582,21 @@ assert scan(universal)['dynamic_mfg_available'] is True and scan(universal)['dyn
 assert scan(universal)['dynamic_mfg_available'] is False and 'Not supported' in scan(universal)['dynamic_mfg_detail']
 (universal/'RTXMFG-Universal.status.json').unlink()
 checks.append('Universal Dynamic MFG is offered only where the plugin reported support')
-# Repair keeps the recorded component even when new installs would choose another.
-run(service.prepare([scan(universal)],'nr-mfg','repair',visual_settings=settings))
+# An external OptiScaler updater removes the MFG plugin. The library's
+# combined update/repair restores it even with another feature mode selected.
+stale=scan(universal)
+plugin=universal/universal_mfg_provider.PLUGIN
+plugin.unlink()
+checked=host.review_prepare({'rows':[stale],'operation':'update','mode':'nr-only',
+                             'settings':settings | {'mfg_multiplier':2}})
+assert len(checked['steps'])==1 and not checked['blocked'],checked
+step=checked['steps'][0]['review']
+assert 'Repair owned feature files' in step['rows'][0]['summary'] and not plugin.exists(),step
+host.execute({'token':step['token']})
 assert baseline(universal)['archive']['release']['mfg_component']==record['archive']['release']['mfg_component']
-assert (universal/universal_mfg_provider.PLUGIN).is_file()
+assert plugin.read_bytes()==universal_payload[universal_mfg_provider.PLUGIN]
+assert scan(universal)['mfg_multiplier']==4
+assert (universal/'OptiScaler.ini').read_text()==ini
 run(service.prepare([scan(universal)],'nr-mfg','uninstall',visual_settings=settings))
 assert files(universal)==universal_before
 checks.append('Universal MFG installs its pinned OptiScaler plugin, disables the internal unlock, keeps native DLSS-G, repairs in place and restores original files')

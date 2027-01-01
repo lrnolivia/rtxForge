@@ -49,7 +49,7 @@ await page.route('**/api/engine',async route=>{
  else if(['prepare_routes','prepare_dlss'].includes(request.method)){
   if(mode==='delayed')await new Promise(resolve=>prepareRelease=resolve);
   const game=source.games[0];result={token:'exact-install-review',title:request.method==='prepare_dlss'?'Review DLSS update':'Review Installation',action:request.method==='prepare_dlss'?'Update DLSS':request.params.operation==='uninstall'?'Restore files':'Install Features',summary:'NR + MFG · reviewed startup settings',rows:mode==='empty'?[]:[{game:game.path,name:game.name,summary:'NR + MFG · managed package',details:'Fixture technical details, no files changed.'}],blocked:[{name:'Unsupported fixture',reason:'No compatible runtime for this executable.'}],warnings:[{name:'Offline use',reason:'Keep this change outside online multiplayer.'}],trust:'I understand the offline-use requirement.'};
-  if(request.params.operation==='update')result={...result,title:'Review Feature Updates',action:'Update Features',
+  if(request.params.operation==='update')result={...result,title:'Review Updates / Repairs',action:'Update / Repair',
     rows:[{game:game.path,name:game.name,summary:'Skynizz v1.2.9 → v1.3.0'}],
     blocked:[{name:'Current fixture',reason:'Already up to date'}],warnings:[],trust:null};
   if(mode==='empty')result.supported=[{token:'exact-nr-subset',nr:true,mfg:false,reason:'Only NR is supported.',rows:[{name:game.name,game:game.path}]}];
@@ -217,8 +217,8 @@ try{
  await expect(page.getByRole('button',{name:'Save pass role',exact:true})).toBeDisabled();
  await expect(page.locator('.operation-modal')).toHaveCount(0);
  mode='ready';installed=true;await page.reload();await page.locator('.game-card').first().click();
- await click('Update Features');
- await expect(page.getByRole('heading',{name:'Review Feature Updates',exact:true})).toBeVisible();
+ await click('Update / Repair Features');
+ await expect(page.getByRole('heading',{name:'Review Updates / Repairs',exact:true})).toBeVisible();
  await expect(activeStep()).toHaveText('1Review games');
  await expect(page.getByText('Skynizz v1.2.9 → v1.3.0',{exact:true})).toBeVisible();
  await expect(page.getByText('Already up to date',{exact:true})).toBeVisible();
@@ -233,8 +233,8 @@ try{
  await click('Select games');
  await page.locator('[data-select-game]').nth(0).click();
  await page.locator('[data-select-game]').nth(1).click();
- await click('Review selected update');
- await expect(page.getByRole('heading',{name:'Review Feature Updates',exact:true})).toBeVisible();
+ await click('Review selected update / repair');
+ await expect(page.getByRole('heading',{name:'Review Updates / Repairs',exact:true})).toBeVisible();
  const batchUpdate=calls.filter(c=>c.method==='prepare_routes').at(-1).params;
  expect(batchUpdate.operation).toBe('update');
  expect(batchUpdate.rows.map(row=>row.game)).toEqual(source.games.slice(0,2).map(game=>game.path));

@@ -3787,7 +3787,7 @@ class ResizablePanelWindow(Adw.Window):
 
 
 OPERATION_WORDS={
-    'update': ('Review Feature Updates','Update Features','Updating'),
+    'update': ('Review Updates / Repairs','Update / Repair Features','Updating'),
     # operation: (review title, action verb, progress verb)
     'install':('Review Installation','Install','Installing'),
     'repair':('Review Repair','Repair','Repairing'),
@@ -15218,7 +15218,7 @@ class Window(Adw.ApplicationWindow):
             flow.show_presets(tuning,lambda:self.launch_action(operation,entire,targets,self.tuning_values(widgets),True,_flow=flow))
             return
         applying_strength=operation=='reset' and entire and self.defaults_changed()
-        title={'install':'Install Features','update':'Update Features','repair':'Repair Feature Files','uninstall':'Restore Original Files','reset':'Reset Presets'}[operation]
+        title={'install':'Install Features','update':'Update / Repair Features','repair':'Repair Feature Files','uninstall':'Restore Original Files','reset':'Reset Presets'}[operation]
         if applying_strength:title='Apply Settings to Library'
         elif operation=='reset' and visual_settings is not None:title='Apply Presets'
         self.operation_previous=targets[0] if targets and len(targets)==1 else None

@@ -108,7 +108,7 @@ public sealed class Game
     public bool CanUpdateFeatures => Installed && !AdoptionAvailable && !InstalledOnLinux;
     public string FeatureOperation => CanUpdateFeatures ? "update" : "install";
     public string InstallLabel => AdoptionAvailable ? "Adopt with rtxForge" : InstalledOnLinux ? "Set Up for Windows"
-        : Installed ? "Update Features" : UsesFeeder ? "Install Feeder NR" : "Install Features";
+        : Installed ? "Update / Repair Features" : UsesFeeder ? "Install Feeder NR" : "Install Features";
     /// <summary>The engine's scan row, passed back unchanged for review and execution.</summary>
     public System.Text.Json.Nodes.JsonObject? EngineRow { get; init; }
     public bool AntiCheatDetected

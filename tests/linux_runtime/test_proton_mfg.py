@@ -91,7 +91,7 @@ class ProtonMfgTest(unittest.TestCase):
         self.assertFalse(any('sha' in line.casefold() for line in review['lines']))
         details = review['details']
         self.assertEqual(details['override'], {'dxgi': 'n,b'})
-        self.assertEqual(details['plugin_sha256'], 'e6b6e6b70a6ed3af839c9647a32fc22660ae6b2d655062c5c072246c91fc10c7')
+        self.assertEqual(details['plugin_sha256'], 'b61d7f8441a369b2b2c795b73ed4a17d2ca379ed26ab48f45bd31c50a442089a')
         self.assertEqual(details['files'][:2], [universal.PLUGIN, universal.CONTROL])
         self.assertEqual(details['ini']['Plugins'], {'LoadAsiPlugins': 'true'})
 

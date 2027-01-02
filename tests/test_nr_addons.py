@@ -144,7 +144,7 @@ class NrAddonTests(unittest.TestCase):
 
     def test_gitc_runs_alone(self):
         alone = nr.plan(PLAIN_GAME, {'environment': {'addon': 'gitc', 'model': 'old'}})
-        self.assertEqual(alone['install'], [{'addon': 'gitc', 'build': '1.8.0'}])
+        self.assertEqual(alone['install'], [{'addon': 'gitc', 'build': '2.1.0'}])
         self.assertTrue(alone['verified'])
         with self.assertRaisesRegex(t.Refusal, 'runs alone'):
             nr.plan(DLSS_GAME, {'environment': {'addon': 'lecram'}, 'character': {'addon': 'gitc'}})

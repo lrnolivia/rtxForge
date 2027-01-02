@@ -86,7 +86,7 @@ class ProtonMfgTest(unittest.TestCase):
         report = proton_mfg.gate({'skynizz_proton': True}, 'nr-mfg', 'universal', self.prefix, True)
         review = proton_mfg.review(self.target, True, 'dxgi.dll', 'nr-mfg', report)
         self.assertEqual(review['lines'][0], proton_mfg.LABEL)
-        self.assertIn('Universal MFG 1.7.0', review['lines'][1])
+        self.assertIn('Universal MFG 1.8.2', review['lines'][1])
         self.assertIn("this game's prefix", review['lines'][2])
         self.assertFalse(any('sha' in line.casefold() for line in review['lines']))
         details = review['details']

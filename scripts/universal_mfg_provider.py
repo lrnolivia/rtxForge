@@ -22,6 +22,9 @@ PLUGIN = 'OptiScaler/plugins/MFGUnlocker.asi'
 MEMBER = 'MFGUnlocker.dll'
 # version: (commit, archive sha256, archive size, dll sha256, dll size)
 KNOWN = {
+    '1.8.2': ('1f02ce2b23b32855deae0174b1b5995e3531b483',
+              'b8cd74e4aed75478e0a93e81e66c26fcb3e4ee22ea4533e3d95df4b2f16c1a35', 7198261,
+              'b61d7f8441a369b2b2c795b73ed4a17d2ca379ed26ab48f45bd31c50a442089a', 20100096),
     '1.6.1': ('29504cdd5d209a25e3b91e809a7e0d6f9db8cbdc',
               'abe4d6ae7eab1ea4cacc4775b05521c459516ed72f434784e4420080571e87c5', 2713094,
               '24e3e6a8c07639fd9cbd79274e4eb21cc65a13f0453e1157720620c3d6286b33', 7353344),
@@ -85,7 +88,7 @@ def _read(path, digest, size):
 def startup_payload(record):
     # 1.7 defaults to sharing OptiScaler's UI and adds its own DLSS 5 path.
     # Delegate control to the bridge and keep the second NR path disabled.
-    if record.get('version') == '1.7.0':
+    if record.get('version') in ('1.7.0', '1.8.2'):
         return {CONTROL: b'{"multiplier":2,"followGame":true,"optiScalerUi":"optiscaler","dlss5":false}\n'}
     return {}
 

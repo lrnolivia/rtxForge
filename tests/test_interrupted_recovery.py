@@ -81,6 +81,35 @@ class InterruptedSessionTest(unittest.TestCase):
         session.rollback()
         self.assertEqual((self.a / 'dxgi.dll').read_bytes(), b'the game ships its own dxgi')
 
+    def test_support_delta_checkpoint_keeps_unchanged_files_and_cleans_new_nested_dir(self):
+        tree = self.a / 'OptiScaler'
+        tree.mkdir()
+        stable = tree / 'stable.dll'
+        stable.write_bytes(b'unchanged component')
+        changed = tree / 'changed.dll'
+        changed.write_bytes(b'before')
+        temporary = tree / '.changed.dll.rtxforge-new'
+        new_dir = tree / 'new'
+        preview = {'support_write_paths': ['OptiScaler/changed.dll', 'OptiScaler/new/nested/new.dll']}
+        paths = engine_bridge.support_checkpoint_paths(self.a, preview, {'status': 'active'})
+        self.assertEqual(set(paths), {changed, temporary, new_dir})
+        session = Session(self.ops)
+        start = session.capture(paths, 'Support delta')
+        changed.write_bytes(b'after')
+        temporary.write_bytes(b'interrupted')
+        (new_dir / 'nested').mkdir(parents=True)
+        (new_dir / 'nested' / 'new.dll').write_bytes(b'new')
+        stamp = stable.stat()
+        session.seal(start)
+        session.rollback()
+        self.assertEqual(changed.read_bytes(), b'before')
+        self.assertFalse(temporary.exists())
+        self.assertFalse(new_dir.exists())
+        self.assertEqual((stable.stat().st_ino, stable.stat().st_mtime_ns), (stamp.st_ino, stamp.st_mtime_ns))
+        self.assertIsNone(engine_bridge.support_checkpoint_paths(self.a, preview, {'status': 'applying'}))
+        with self.assertRaises(t.Refusal):
+            engine_bridge.support_checkpoint_paths(self.a, {'support_write_paths': ['../escape']}, {'status': 'active'})
+
     def test_recovery_is_a_reviewed_row_in_the_service(self):
         self.run_until_crash()
         import desktop_service
@@ -121,6 +150,27 @@ class InterruptedInstallTest(unittest.TestCase):
             engine_bridge.check_switch(self.Engine, engine_bridge.installed_package(baseline), 'mfg-only')
         with self.assertRaisesRegex(t.Refusal, 'changing feature profiles'):
             engine_bridge.check_switch(self.Engine, {'provider_id': 'dlss-unlocked', 'feature_mode': 'nr-mfg'}, 'mfg-only')
+
+
+class CompatibleFeatureTransitionTest(unittest.TestCase):
+    class Engine:
+        Y4MY_PROVIDER = {'id': 'skynizz'}
+
+    def test_existing_universal_bridge_can_change_nr_without_switching_loader(self):
+        current={'provider_id':'skynizz','feature_mode':'mfg-only',
+                 'archive':{'release':{'variant':'nr-mfg-bridge','mfg_component':{'id':'universal'}}}}
+        engine_bridge.check_switch(self.Engine,current,'nr-mfg')
+        current['feature_mode']='nr-mfg'
+        engine_bridge.check_switch(self.Engine,current,'mfg-only')
+        engine_bridge.check_switch(self.Engine,current,'nr-only')
+        current['feature_mode']='nr-only'
+        engine_bridge.check_switch(self.Engine,current,'nr-mfg')
+        del current['archive']['release']['mfg_component']
+        engine_bridge.check_switch(self.Engine,current,'nr-mfg')
+        current['feature_mode']='nr-mfg'
+        current['archive']['release']['mfg_component']={'id':'mfg-unlock'}
+        with self.assertRaisesRegex(t.Refusal,'changing feature profiles'):
+            engine_bridge.check_switch(self.Engine,current,'mfg-only')
 
 
 if __name__ == '__main__':

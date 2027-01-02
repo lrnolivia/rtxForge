@@ -1,4 +1,4 @@
-"""Linux starts on DLSS-Unlocked; Windows keeps y4my; saved choices are kept."""
+"""Linux starts on DLSS-Unlocked; Windows defaults to Wilsjo2; saved choices are kept."""
 from pathlib import Path
 import json
 import os
@@ -23,7 +23,7 @@ class DefaultProviderTest(unittest.TestCase):
 
     def test_os_defaults(self):
         self.assertEqual(library_media.default_provider('posix'), 'skynizz')
-        self.assertEqual(library_media.default_provider('nt'), 'y4my')
+        self.assertEqual(library_media.default_provider('nt'), 'wilsjo2')
 
     @unittest.skipIf(os.name == 'nt', 'Linux default')
     def test_fresh_linux_settings_use_skynizz_under_proton(self):
@@ -34,11 +34,11 @@ class DefaultProviderTest(unittest.TestCase):
         self.assertIs(self.load({'skynizz_proton': False})['skynizz_proton'], False)
 
     @unittest.skipUnless(os.name == 'nt', 'Windows default')
-    def test_fresh_windows_settings_use_y4my(self):
-        self.assertEqual(self.load()['runtime_provider'], 'y4my')
+    def test_fresh_windows_settings_use_wilsjo2(self):
+        self.assertEqual(self.load()['runtime_provider'], 'wilsjo2')
 
     def test_saved_choice_is_kept(self):
-        for provider in ('y4my', 'skynizz', 'dlss-unlocked'):
+        for provider in ('y4my', 'skynizz', 'dlss-unlocked','wilsjo2'):
             self.assertEqual(self.load({'runtime_provider': provider})['runtime_provider'], provider)
 
 

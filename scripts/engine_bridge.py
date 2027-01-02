@@ -56,6 +56,20 @@ def module(config,provider='y4my',mode=None):
 
 def payload(e,config,mode,archive=None):
     p=e.Y4MY_PROVIDER
+    if p.get('id')=='wilsjo2':
+        import wilsjo2_provider
+        t.need(cross_os.THIS_OS=='windows','Wilsjo2 is experimental on Windows only.')
+        recipe=wilsjo2_provider.recipe(p,mode,p.get('mfg_component'))
+        source,notice=wilsjo2_provider.download_only(config,p)
+        data,meta=wilsjo2_provider.load_payload(e,Path(archive) if archive else source,p,mode=mode)
+        t.need(notice.is_file() and not notice.is_symlink() and t.digest(notice)==p['license']['sha256'],
+               'Wilsjo2 license hash mismatch.')
+        data['OptiScaler/licenses/Wilsjo2-LICENSE.txt']=notice.read_bytes()
+        if mode!='nr-only':
+            import universal_mfg_provider
+            data.update(universal_mfg_provider.load_payload(config,recipe['mfg_component']))
+        meta['release']=recipe
+        return wilsjo2_provider.select_mode_payload(data,mode),meta
     if p.get('id')=='skynizz':
         bridge=p.get('variant')=='nr-mfg-bridge'
         # Verifying the payload is OS-neutral. Under the Linux opt-in each game is
@@ -95,7 +109,14 @@ def payload(e,config,mode,archive=None):
             if p.get('mfg_component'):
                 owner=skynizz_provider.mfg_component_module(p['mfg_component'])
                 component=owner.validate(p['mfg_component'])
-                data.update(owner.load_payload(config,component))
+                if mode!='nr-only':
+                    data.update(owner.load_payload(config,component))
+                elif component.get('id')=='universal':
+                    # Preserve the recipe identity but do not load the removed plugin.
+                    # Its dormant per-game preferences are handled by the engine.
+                    pass
+                else:
+                    t.need(False,'Restore before switching this MFG component to NR Only.')
                 meta['mfg_component']=component
         return data,meta
     if p.get('custom'):
@@ -291,10 +312,23 @@ def interrupted_install(baseline):
     return bool(baseline) and not installed_package(baseline) and bool(baseline.get('pending_install')) and baseline.get('status') in ('applying','interrupted')
 
 def check_switch(e,current,mode):
-    """Refuse switching mode or package over an installed one; its originals must be restored first."""
+    """Permit a feature delta on a compatible recorded recipe, never a blind provider swap."""
     if not current:return
-    t.need(current.get('feature_mode',mode)==mode,'Uninstall before changing feature profiles so original runtime files are restored')
     t.need(current.get('provider_id','y4my')==e.Y4MY_PROVIDER['id'],'Uninstall the current provider before switching providers; its original backups must be restored first')
+    old=current.get('feature_mode',mode)
+    if old==mode:return
+    release=(current.get('archive') or {}).get('release') or {}
+    # This exact bridge and Universal plugin can stay installed in either mode.
+    # Standalone NR, integrated MFG and other providers still require restoration
+    # until their transitions have a reviewed recipe.
+    component=release.get('mfg_component') or {}
+    if current.get('provider_id')=='wilsjo2':
+        t.need(not component or component.get('id')=='universal','Uninstall before changing MFG providers')
+        return
+    t.need(current.get('provider_id')=='skynizz' and release.get('variant')=='nr-mfg-bridge'
+           and (component.get('id')=='universal' or old=='nr-only' and mode=='nr-mfg' and not component and not release.get('mfg_native'))
+           and {old,mode} in ({'mfg-only','nr-mfg'}, {'nr-only','nr-mfg'}),
+           'Uninstall before changing feature profiles so original runtime files are restored')
 
 STEAM_OWNED=('localconfig.vdf','shortcuts.vdf','user.reg')
 
@@ -515,7 +549,7 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
         package_catalog.validate_parameters(custom.get('parameters',{}))
         e.Y4MY_PROVIDER=dict(custom)
     releases={}; payload_cache={}; model_cache={}
-    if operation in ('install','repair') and selected!='skynizz' and not package_update:
+    if operation in ('install','repair') and selected not in ('skynizz','wilsjo2') and not package_update:
         data,meta=ui.work('Verifying '+e.Y4MY_PROVIDER['name'],payload,e,config,mode)
         if mode in ('nr-mfg','nr-only') and 'nvngx_dlssnr.dll' not in data:
             # Local-only for y4my; missing per-game model is a per-target refusal.
@@ -554,6 +588,21 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                 t.need(not row.get('blocked'),row.get('blocked',''))
             target_data,target_meta=data,meta
             installed=installed_package(baseline)
+            if selected=='wilsjo2' and operation in ('install','repair') and not package_update:
+                import wilsjo2_provider
+                check_switch(e,installed,mode)
+                prior=((installed or {}).get('archive') or {}).get('release') or selected_provider
+                t.need(mode=='nr-only' or settings.get('mfg_provider','universal')=='universal',
+                       'Wilsjo2 uses the separately pinned Universal MFG component.')
+                e.Y4MY_PROVIDER=wilsjo2_provider.recipe(prior,mode,prior.get('mfg_component'))
+                key=json.dumps(e.Y4MY_PROVIDER,sort_keys=True)+':'+mode
+                if key not in payload_cache:
+                    payload_cache[key]=ui.work('Verifying Wilsjo2 package',payload,e,config,mode)
+                target_data,target_meta=payload_cache[key]
+                if mode!='mfg-only' and settings.get('nr_runtime'):
+                    model_key=settings['nr_runtime']
+                    if model_key not in model_cache:model_cache[model_key]=e.load_user_nr_runtime(model_key,family=None)
+                    nr,nrmeta=model_cache[model_key]
             if installed and installed.get('provider_id')=='skynizz' and operation in ('reset','uninstall'):
                 t.need(cross_os.THIS_OS=='windows' or operation=='uninstall' or proton,LINUX_SKYNIZZ_REFUSAL)
                 e.Y4MY_PROVIDER=skynizz_provider.validate_release((installed.get('archive') or {}).get('release') or {})
@@ -567,6 +616,10 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                        'Update this installation on the system that owns its original backups')
                 if selected != 'skynizz':
                     previous_archive = installed.get('archive') or {}
+                    if selected=='wilsjo2':
+                        import wilsjo2_provider
+                        previous_release=previous_archive.get('release') or {}
+                        e.Y4MY_PROVIDER=wilsjo2_provider.recipe(selected_provider,mode,previous_release.get('mfg_component'))
                     t.need(previous_archive.get('sha256'), 'The installed package build could not be verified')
                     if update_identity(previous_archive) == update_identity(e.Y4MY_PROVIDER):
                         t.need(False, 'Already up to date')
@@ -618,8 +671,15 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                         releases[selection]=selected_skynizz_release(settings,mode)
                     release=dict(releases[selection])
                 t.need(mode not in ('nr-mfg','mfg-only') or release.get('variant')=='nr-mfg-bridge','NR + MFG requires the combined bridge; restore the stock NR-only package first.')
+                # An NR-only bridge has the same loader; add only the separately
+                # pinned Universal component, never change its recorded host.
+                if current and current.get('feature_mode')=='nr-only' and mode=='nr-mfg' and not release.get('mfg_component'):
+                    t.need(settings.get('mfg_provider','universal')=='universal' and not release.get('mfg_native'),
+                           'Adding MFG to this NR-only bridge requires Universal MFG.')
+                    import universal_mfg_provider
+                    release=skynizz_provider.validate_release(dict(release,mfg_component=universal_mfg_provider.pinned()))
                 e.Y4MY_PROVIDER=release
-                payload_key=json.dumps(release,sort_keys=True)
+                payload_key=json.dumps(release,sort_keys=True)+':'+mode
                 if payload_key not in payload_cache:
                     payload_cache[payload_key]=ui.work('Verifying Skynizz package',payload,e,config,mode)
                 target_data,target_meta=payload_cache[payload_key]
@@ -645,6 +705,8 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
             if baseline:
                 t.need(not any(v.get('kind') in ('tar_tree','tar_file') for v in baseline.get('originals',{}).values()),'Privileged backup requires terminal restore before desktop management')
             if shared:
+                t.need(cross_os.THIS_OS=='windows' or (shared.get('provider') or {}).get('id')!='wilsjo2',
+                       'Wilsjo2 on Proton has not been verified; restore its original files on Windows.')
                 t.need(cross_os.THIS_OS=='windows' or (shared.get('provider') or {}).get('id')!='skynizz' or proton,
                        LINUX_SKYNIZZ_REFUSAL)
                 ready.append(adopt_plan(e,g,row,shared,operation,mode,config=config))
@@ -664,6 +726,8 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                 # Installed with rtxForge on Linux: Windows loads it natively, so there is nothing to add.
                 t.need(False,'Installed with rtxForge on Linux. It already loads on Windows; restore its original files in rtxForge on Linux, where they are backed up.' if operation=='uninstall' else 'Installed with rtxForge on Linux. It already loads on Windows; nothing to change here.')
             if windows:
+                t.need((windows.get('provider') or {}).get('id')!='wilsjo2',
+                       'Wilsjo2 on Proton has not been verified; restore its original files on Windows.')
                 # Installed with rtxForge on Windows: adapt it for Linux instead of reinstalling.
                 if operation=='uninstall':
                     t.need(proton_prefix.load_record(prefix_state(e,g)),"Installed with rtxForge on Windows. Restore its original files in rtxForge on Windows, where they are backed up.")
@@ -703,6 +767,13 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                 check_switch(e,installed_package(baseline),mode)
                 with _without_baseline(e,g) if retired else contextlib.nullcontext():
                     preview=e.install_target(g,target_data,target_meta,'ada',nr_runtime_payload=nr,nr_runtime_meta=nrmeta,feature_mode=mode,enable_effects=True,nr_on_launch=settings.get('nr_on_launch',False) if operation=='install' else None,native_mfg_fallback=bool(settings.get('native_mfg_fallback',False)),nr_strength=strength,mfg_multiplier=multiplier,sharpening_strength=sharpening,feature_controls=controls,preserve_visual_settings=not settings.get("apply_requested_presets",False),dry_run=True,repair_changed=operation=='repair' and not package_update,package_update=package_update,projection=projection if operation=='install' else None)
+                if selected=='wilsjo2':
+                    import wilsjo2_provider
+                    unsupported = wilsjo2_provider.unsupported_controls(controls)
+                    detail = "Experimental Wilsjo2 " + ("NR Only" if mode=="nr-only" else "with Universal MFG 1.8.2 (source API validated; gameplay unverified)") + " · settings saved for next launch; in-game rtxForge live controls not supported. Use upstream OptiScaler menu."
+                    if unsupported:
+                        detail += " Unsupported preset controls: " + ", ".join(unsupported)
+                    preview = dict(preview, launch_options=detail + " · " + preview['launch_options'])
                 if selected=='skynizz':
                     model=preview.get('nr_runtime') or {}
                     route='Combined NR + MFG bridge · target runtime validation pending' if mode=='nr-mfg' else 'MFG Only · neural rendering disabled' if mode=='mfg-only' else 'NR Only · requires D3D12/DLSS'
@@ -777,6 +848,10 @@ def share_install(e,g,review):
                 shared_provider['version'] = shared_provider['tag']
             else:
                 shared_provider = {'id':'skynizz','name':'Skynizz NR + MFG bridge','version':''}
+        elif installed_provider == 'wilsjo2':
+            import wilsjo2_provider
+            shared_provider = wilsjo2_provider.validate((current.get('archive') or {}).get('release') or {})
+            shared_provider['version'] = shared_provider['tag']
         elif installed_provider:
             shared_provider = dict(shared_provider, id=installed_provider)
         launch=e._launch_record_for_game(g) or {}
@@ -819,6 +894,31 @@ def undo_game(e,session,checkpoint,result):
         return False
     return True
 
+def support_checkpoint_paths(target, preview, baseline):
+    """Narrow healthy provider checkpoints to exactly reviewed support writes.
+
+    The whole tree remains a recovery boundary for fresh/interrupted installs.
+    Capture new parent directories and atomic-write temporary files as well:
+    recovery must remove these if the process stops between mkdir and rename.
+    """
+    if (baseline.get('status') != 'active' or baseline.get('pending_install')
+            or baseline.get('provider_relinquish') or preview.get('support_write_paths') is None):
+        return None
+    root = target / 'OptiScaler'
+    paths = []
+    for rel in preview['support_write_paths']:
+        t.need(rel.startswith('OptiScaler/') and not rel.endswith('/'), 'Invalid reviewed support path')
+        path = t.safe(target / t.relative(rel))
+        t.need(path.is_relative_to(root), 'Support write outside its provider boundary')
+        if not path.parent.exists():
+            while path.parent != target and not path.parent.exists():
+                path = path.parent
+            paths.append(path)
+        else:
+            paths.extend([path, path.with_name('.' + path.name + '.rtxforge-new')])
+    return paths
+
+
 def execute(review):
     import nr_install
     e=review['engine'];results=[]
@@ -838,16 +938,45 @@ def execute(review):
             g=item['game'];total=len(review['plans'])
             def report(stage,part):ui.progress(stage,game=g.name,current=index,total=total,fraction=(index-1+part)/total)
             report('Checking game files',0)
+            support = None
             try:
                 t.need(fingerprint(e,g)==item['fingerprint'],'Game or baseline changed since preview; prepare again')
                 split_restore=item.get('split_render_restore')
                 nr_install.check_package_restore(split_restore)
+                baseline=e.load_baseline(g.target_dir) or {}
+                same_os_record=cross_os.read(g.target_dir) if item['preview'].get('unchanged') else None
+                if (cross_os.THIS_OS=='windows' and review['operation'] in ('install','repair')
+                        and item['preview'].get('unchanged') and same_os_record and same_os_record.get('os')=='windows'
+                        and same_os_record.get('revision')==baseline.get('cross_os_revision')
+                        and cross_os.intact(g.target_dir,same_os_record)
+                        and not split_restore and not any(item.get(k) for k in
+                            ('adopt','retire','before_game','after_game','linux_setup','linux_setup_remove','retire_only','split_render','extra_checkpoint_paths'))):
+                    import overlay_settings, overlay_policy
+                    reviewed_settings=item.get('settings') or {}
+                    e.OVERLAY_UI=overlay_settings.effective(reviewed_settings,str(g.root)) if overlay_policy.explicit(reviewed_settings) and not package_update else None
+                    record=e.install_target(g,item.get('payload',review['payload']),item.get('meta',review['meta']),'ada',
+                        nr_runtime_payload=item.get('nr',review['nr']),nr_runtime_meta=item.get('nrmeta',review['nrmeta']),
+                        feature_mode=review['mode'],enable_effects=review['enable_effects'],nr_on_launch=review.get('nr_on_launch'),
+                        native_mfg_fallback=review.get('native_mfg_fallback',False),nr_strength=review['nr_strength'],
+                        mfg_multiplier=review['mfg_multiplier'],sharpening_strength=review['sharpening_strength'],
+                        feature_controls=review.get('feature_controls'),preserve_visual_settings=not review.get('apply_requested_presets',False),
+                        repair_changed=review['operation']=='repair' and not package_update,package_update=package_update,
+                        require_noop=True,expected_tree_writes=[])
+                    results.append({'name':g.name,'status':'complete','record':record})
+                    continue
                 if session:
-                    baseline=e.load_baseline(g.target_dir) or {}
                     names=set(item['preview'].get('files',[]))|set(item['preview'].get('remove',[]))|set(baseline.get('managed_paths',[]))|set(baseline.get('originals',{}))|set(item.get('paths',[]))
+                    support = None
                     if review['operation']=='reset':names={p.name for p in g.target_dir.iterdir() if p.name.lower()=='optiscaler.ini'}
+                    elif review['operation'] in ('install','repair') and not any(item.get(k) for k in ('adopt','retire','before_game','after_game','linux_setup','linux_setup_remove','retire_only')):
+                        support = support_checkpoint_paths(g.target_dir, item['preview'], baseline)
+                        if support is not None:
+                            names={n for n in names if n.rstrip('/').casefold()!='optiscaler' and not n.casefold().startswith('optiscaler/')}
+                        else:names.add('OptiScaler')
                     else:names.add('OptiScaler')
                     paths=[g.target_dir/name for name in names]+[e.state_dir_for(g.target_dir),g.target_dir/cross_os.MARKER,g.target_dir/cross_os.SHARED]
+                    if support is not None:
+                        paths.extend(support)
                     paths.extend(item.get('extra_checkpoint_paths', []))
                     paths.extend(nr_install.package_restore_paths(split_restore))
                     if split := item.get('split_render'):
@@ -931,7 +1060,7 @@ def execute(review):
                     reviewed_settings = item.get('settings') or {}
                     e.OVERLAY_UI = (overlay_settings.effective(reviewed_settings, str(g.root))
                                     if not package_update and overlay_policy.explicit(reviewed_settings) else None)
-                    record=e.install_target(g,item.get('payload',review['payload']),item.get('meta',review['meta']),'ada',nr_runtime_payload=item.get('nr',review['nr']),nr_runtime_meta=item.get('nrmeta',review['nrmeta']),feature_mode=review['mode'],enable_effects=review['enable_effects'],nr_on_launch=review.get('nr_on_launch'),native_mfg_fallback=review.get('native_mfg_fallback',False),nr_strength=review['nr_strength'],mfg_multiplier=review['mfg_multiplier'],sharpening_strength=review['sharpening_strength'],feature_controls=review.get('feature_controls'),preserve_visual_settings=not review.get('apply_requested_presets',False),repair_changed=review['operation']=='repair' and not package_update,package_update=package_update)
+                    record=e.install_target(g,item.get('payload',review['payload']),item.get('meta',review['meta']),'ada',nr_runtime_payload=item.get('nr',review['nr']),nr_runtime_meta=item.get('nrmeta',review['nrmeta']),feature_mode=review['mode'],enable_effects=review['enable_effects'],nr_on_launch=review.get('nr_on_launch'),native_mfg_fallback=review.get('native_mfg_fallback',False),nr_strength=review['nr_strength'],mfg_multiplier=review['mfg_multiplier'],sharpening_strength=review['sharpening_strength'],feature_controls=review.get('feature_controls'),preserve_visual_settings=not review.get('apply_requested_presets',False),repair_changed=review['operation']=='repair' and not package_update,package_update=package_update,expected_tree_writes=item['preview']['support_write_paths'] if support is not None else None)
                     import offline_routes
                     if route := offline_routes.reviewed_route(item['row']):
                         baseline=e.load_baseline(g.target_dir)

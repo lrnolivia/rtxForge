@@ -121,7 +121,7 @@ class DesktopService:
                         if isinstance(model, dict):
                             row['nr_runtime'] = {key: model[key] for key in ('version', 'sha256') if key in model}
                         component = release.get('mfg_component')
-                        universal=bool(component) and component.get('id')=='universal'
+                        universal=bool(component) and component.get('id')=='universal' and current['feature_mode']!='nr-only'
                         row['dynamic_mfg_available']=current.get('provider_id')=='skynizz' and not component
                         if universal:
                             # Only where the plugin has seen the game's DLSS-G report Dynamic support.
@@ -134,7 +134,7 @@ class DesktopService:
                         if universal:
                             row['effects_enabled']=ini.get('Plugins',{}).get('LoadAsiPlugins','false').split(';',1)[0].strip().lower()=='true'
                             row['mfg_route']='Native DLSS-G · Universal MFG '+component.get('version','')
-                        elif component:
+                        elif component and component.get('id')!='universal' and current['feature_mode']!='nr-only':
                             import ada_mfg_provider
                             try:
                                 row.update(ada_mfg_provider.configured_state(config.parent,component))
@@ -297,7 +297,7 @@ class DesktopService:
                 reason = row.get('executable_error') or 'The installed executable could not be verified'
             elif row.get('installed_on') in cross_os.OPERATING_SYSTEMS and row['installed_on'] != cross_os.THIS_OS:
                 reason = 'Update this installation in rtxForge on ' + ('Windows' if row['installed_on'] == 'windows' else 'Linux')
-            elif provider not in ('skynizz', 'y4my', 'dlss-unlocked', 'feeder', 'vulkan-native'):
+            elif provider not in ('skynizz', 'y4my', 'dlss-unlocked', 'feeder', 'vulkan-native', 'wilsjo2'):
                 reason = 'No published update for this installed package'
             elif mode not in ('nr-only', 'nr-mfg', 'mfg-only'):
                 reason = 'The installed feature mode could not be verified'

@@ -123,7 +123,7 @@ if (JsonSerializer.Deserialize<ForgeSettings>("{\"runtime_provider\":\"y4my\"}")
     var a = new Game { Id = @"C:\Games\A", Name = "A" };
     var b = new Game { Id = @"C:\Games\B", Name = "B" };
     var installed = new Game { Id = @"C:\Games\A", Name = "A", Installed = true, RuntimeProvider = "skynizz" };
-    if (mixed.PackageFor(a, "install") != "dlss-unlocked" || mixed.PackageFor(b, "install") != "skynizz"
+    if (mixed.PackageFor(a, "install") != "dlss-unlocked" || mixed.PackageFor(b, "install") != "wilsjo2"
         || mixed.PackageFor(installed, "repair") != "skynizz" || mixed.PackageFor(installed, "install") != "dlss-unlocked"
         || JsonSerializer.Deserialize<ForgeSettings>(JsonSerializer.Serialize(mixed))!.GamePackage(a) != "dlss-unlocked")
         throw new Exception("Per-game package choices did not resolve");

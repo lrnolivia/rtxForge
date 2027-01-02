@@ -297,13 +297,13 @@ class SkynizzPolicyTest(unittest.TestCase):
             provider.resolve('../../nightly')
         fetch.assert_not_called()
 
-    def test_windows_catalog_recommends_skynizz_and_linux_requires_bridge(self):
+    def test_windows_catalog_recommends_wilsjo2_and_linux_requires_bridge(self):
         release=bridge_fixture(self.archive)
         with patch.object(provider,'bundled_bridge',return_value=(release,self.archive)):
             windows=package_catalog.catalog({'system':'Windows','architecture':'AMD64','ready':True})
         self.assertTrue(next(row for row in windows if row['id']=='skynizz')['available'])
-        # Skynizz + Universal MFG is the Windows flagship; Linux has not tested it yet.
-        self.assertEqual([row['id'] for row in windows if row['recommended']], ['skynizz'])
+        # Wilsjo2 is the fresh Windows NR candidate; Skynizz remains available.
+        self.assertEqual([row['id'] for row in windows if row['recommended']], ['wilsjo2'])
         # Both interfaces show the same providers, but a build without the
         # Linux bridge must keep its Skynizz and Feeder cards unavailable.
         with patch.object(provider,'bundled_bridge',side_effect=FileNotFoundError('No Linux bridge bundled')):

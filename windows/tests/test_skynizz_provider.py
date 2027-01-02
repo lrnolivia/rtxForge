@@ -600,6 +600,136 @@ assert (universal/'OptiScaler.ini').read_text()==ini
 run(service.prepare([scan(universal)],'nr-mfg','uninstall',visual_settings=settings))
 assert files(universal)==universal_before
 checks.append('Universal MFG installs its pinned OptiScaler plugin, disables the internal unlock, keeps native DLSS-G, repairs in place and restores original files')
+modular=game('ModularUniversal');(modular/'nvngx_dlssg.dll').write_bytes(fixtures.pe())
+modular_before=files(modular)
+modular_settings=settings | {'mfg_provider':'universal','mfg_multiplier':4}
+run(service.prepare([scan(modular)],'mfg-only','install',visual_settings=modular_settings))
+plugin=modular/universal_mfg_provider.PLUGIN
+plugin_before=plugin.stat()
+mfg_control=(modular/universal_mfg_provider.CONTROL)
+saved=json.loads(mfg_control.read_bytes());saved['multiplier']=4;mfg_control.write_text(json.dumps(saved))
+mfg_before=mfg_control.read_bytes()
+initial=module(service.config).load_baseline(modular)
+from operation_session import Session
+original_capture=Session.capture
+captured=[]
+def capture_reviewed(self,paths,*a,**kw):
+    captured.append(list(paths))
+    return original_capture(self,paths,*a,**kw)
+with patch.object(Session,'capture',capture_reviewed):
+    run(service.prepare([scan(modular)],'nr-mfg','install',visual_settings=modular_settings | {'mfg_multiplier':2}))
+assert captured and not any(p == modular/'OptiScaler' or p == plugin for p in captured[-1]),captured
+assert (modular/'nvngx_dlssnr.dll').is_file()
+groups=baseline(modular)['components']
+assert groups['nr']['selected'] and groups['mfg']['selected']
+assert 'nvngx_dlssnr.dll' in groups['nr']['files'] and 'nvngx.dll_dlssnr.dll' in groups['nr']['files']
+assert universal_mfg_provider.PLUGIN in groups['mfg']['files']
+assert 'dxgi.dll' in groups['shared']['files']
+assert set(groups['shared']['files']) | set(groups['nr']['files']) | set(groups['mfg']['files']) == set(baseline(modular)['installed_hashes'])
+assert (plugin.stat().st_ino,plugin.stat().st_mtime_ns)==(plugin_before.st_ino,plugin_before.st_mtime_ns)
+assert mfg_control.read_bytes()==mfg_before
+assert scan(modular)['mfg_multiplier']==4
+assert module(service.config).load_baseline(modular)['created_utc']==initial['created_utc']
+with patch.object(Session,'capture',capture_reviewed):
+    run(service.prepare([scan(modular)],'mfg-only','install',visual_settings=modular_settings))
+assert not any(p == modular/'OptiScaler' or p == plugin for p in captured[-1]),captured
+assert not (modular/'nvngx_dlssnr.dll').exists()
+assert not baseline(modular)['components']['nr']['selected'] and not baseline(modular)['components']['nr']['files']
+assert (plugin.stat().st_ino,plugin.stat().st_mtime_ns)==(plugin_before.st_ino,plugin_before.st_mtime_ns)
+assert mfg_control.read_bytes()==mfg_before
+run(service.prepare([scan(modular)],'mfg-only','uninstall',visual_settings=modular_settings))
+assert files(modular)==modular_before
+reverse=game('ModularNRFirst');(reverse/'nvngx_dlssg.dll').write_bytes(fixtures.pe())
+reverse_original=files(reverse)
+reverse_settings=modular_settings | {'prefer_bundled_nr_only':True}
+run(service.prepare([scan(reverse)],'nr-only','install',visual_settings=reverse_settings))
+nr_ini=reverse/'OptiScaler.ini'
+nr_model=reverse/'nvngx_dlssnr.dll'
+nr_identity=(nr_model.stat().st_ino,nr_model.stat().st_mtime_ns)
+nr_ini.write_text(nr_ini.read_text()+'\n[UserProfile]\nKeep=yes\n')
+run(service.prepare([scan(reverse)],'nr-mfg','install',visual_settings=reverse_settings | {'nr_on_launch':False}))
+fg_plugin=reverse/universal_mfg_provider.PLUGIN
+assert fg_plugin.is_file()
+assert (nr_model.stat().st_ino,nr_model.stat().st_mtime_ns)==nr_identity
+assert '[UserProfile]' in nr_ini.read_text() and baseline(reverse)['nr_on_launch'] is True
+run(service.prepare([scan(reverse)],'nr-only','install',visual_settings=reverse_settings))
+assert not fg_plugin.exists()
+assert 'LoadAsiPlugins=false' in nr_ini.read_text()
+assert not baseline(reverse)['components']['mfg']['selected']
+assert (nr_model.stat().st_ino,nr_model.stat().st_mtime_ns)==nr_identity
+assert (reverse/universal_mfg_provider.CONTROL).is_file()
+run(service.prepare([scan(reverse)],'nr-mfg','install',visual_settings=reverse_settings))
+assert fg_plugin.is_file()
+assert '[UserProfile]' in nr_ini.read_text()
+run(service.prepare([scan(reverse)],'nr-only','install',visual_settings=reverse_settings))
+run(service.prepare([scan(reverse)],'nr-only','uninstall',visual_settings=reverse_settings))
+assert files(reverse)==reverse_original
+checks.append('compatible feature transitions preserve Universal MFG bytes, tuning, original baseline and skip its rollback copies')
+# Wilsjo2's verified package is exercised with fixture bytes, never executed.
+import wilsjo2_provider as wilsjo
+wilsjo_game=game('Wilsjo2Candidate')
+wilsjo_before=files(wilsjo_game)
+wilsjo_payload={'dxgi.dll':fixtures.pe(),'OptiScaler.ini':b'[DlssNr]\nEnabled=auto\nRunBeforeSR=auto\nPasses=auto\n',
+                'OptiScaler/nvfp4/fp8/fixture.sm89.cubin':b'fixture kernel'}
+wilsjo.download_only=lambda config,record:(archive,archive)
+wilsjo_original_payload=engine_bridge.payload
+def payload_candidate(e,config,mode,archive=None):
+    if e.Y4MY_PROVIDER.get('id')!='wilsjo2':
+        return wilsjo_original_payload(e,config,mode,archive)
+    recipe=wilsjo.recipe(e.Y4MY_PROVIDER,mode,e.Y4MY_PROVIDER.get('mfg_component'))
+    data=dict(wilsjo_payload)
+    if mode!='nr-only':
+        data.update(universal_payload)
+    return wilsjo.select_mode_payload(data,mode),dict(wilsjo.pinned(),release=recipe)
+engine_bridge.payload=payload_candidate
+try:
+    wsettings=settings | {'runtime_provider':'wilsjo2','nr_on_launch':True}
+    row=scan(wilsjo_game,'skynizz')
+    run(service.prepare([row],'nr-only','install',visual_settings=wsettings))
+    record=baseline(wilsjo_game)
+    assert record['provider_id']=='wilsjo2' and record['mfg_provider'] is None
+    assert record['nr_profile']['control_status']=='saved/restart-required'
+    assert record['nr_profile']['enabled'] is True
+    assert 'RunBeforeSR=true' in (wilsjo_game/'OptiScaler.ini').read_text()
+    assert (wilsjo_game/'OptiScaler/nvfp4/fp8/fixture.sm89.cubin').is_file()
+    run(service.prepare([scan(wilsjo_game,'skynizz')],'nr-only','uninstall',visual_settings=wsettings))
+    assert files(wilsjo_game)==wilsjo_before
+    wcombo=game('WilsjoCombined');(wcombo/'nvngx_dlssg.dll').write_bytes(fixtures.pe())
+    wbefore=files(wcombo)
+    wsettings |= {'mfg_provider':'universal','mfg_multiplier':3}
+    run(service.prepare([scan(wcombo,'skynizz')],'mfg-only','install',visual_settings=wsettings))
+    wplugin=wcombo/universal_mfg_provider.PLUGIN
+    # Repeating an identical recipe on a healthy installation performs no
+    # game or per-game baseline/marker rewrites and takes no game checkpoint.
+    wbase=module(service.config).baseline_path(wcombo)
+    wmarker=wcombo/cross_os.MARKER
+    original_capture=Session.capture
+    before_noop={path:(path.stat().st_ino,path.stat().st_mtime_ns) for path in (wbase,wmarker,wplugin)}
+    repeated=service.prepare([scan(wcombo,'skynizz')],'mfg-only','install',visual_settings=wsettings)
+    assert repeated['plans'][0]['preview']['unchanged'],repeated['plans'][0]['preview']
+    with patch.object(Session,'capture',side_effect=AssertionError('redundant game checkpoint')):
+        run(repeated)
+    assert before_noop=={path:(path.stat().st_ino,path.stat().st_mtime_ns) for path in before_noop}
+    assert wplugin.is_file() and not (wcombo/'nvngx_dlssnr.dll').exists()
+    assert not (wcombo/'OptiScaler/nvfp4/fp8/fixture.sm89.cubin').exists()
+    assert 'FGOutput=dlssg' in (wcombo/'OptiScaler.ini').read_text()
+    wp=wplugin.stat()
+    run(service.prepare([scan(wcombo,'skynizz')],'nr-mfg','install',visual_settings=wsettings))
+    assert (wcombo/'nvngx_dlssnr.dll').is_file() and baseline(wcombo)['mfg_provider']['runtime_verified'] is False
+    assert (wcombo/'OptiScaler/nvfp4/fp8/fixture.sm89.cubin').is_file()
+    assert (wplugin.stat().st_ino,wplugin.stat().st_mtime_ns)==(wp.st_ino,wp.st_mtime_ns)
+    run(service.prepare([scan(wcombo,'skynizz')],'nr-only','install',visual_settings=wsettings))
+    assert not wplugin.exists() and (wcombo/'nvngx_dlssnr.dll').is_file()
+    assert 'LoadAsiPlugins=false' in (wcombo/'OptiScaler.ini').read_text()
+    assert baseline(wcombo)['mfg_provider'] is None
+    run(service.prepare([scan(wcombo,'skynizz')],'nr-mfg','install',visual_settings=wsettings))
+    assert wplugin.is_file()
+    run(service.prepare([scan(wcombo,'skynizz')],'mfg-only','install',visual_settings=wsettings))
+    run(service.prepare([scan(wcombo,'skynizz')],'mfg-only','uninstall',visual_settings=wsettings))
+    assert files(wcombo)==wbefore
+finally:
+    engine_bridge.payload=wilsjo_original_payload
+checks.append('Wilsjo2 source-compatible NR and Universal MFG recipes switch modes, preserve hashes and report unverified runtime')
 collision=game('ExternalCollision');(collision/'nvngx_dlssg.dll').write_bytes(fixtures.pe())
 (collision/'ReShade64.dll').write_bytes(b'unmanaged host');collision_before=files(collision)
 review=service.prepare([scan(collision)],'nr-mfg','install',visual_settings=external_settings)
@@ -706,7 +836,7 @@ class WindowsSkynizzTest(unittest.TestCase):
                                     env=env, capture_output=True, text=True, timeout=180)
             self.assertEqual(result.returncode, 0, result.stderr[-12000:] + result.stdout[-3000:])
             receipt = json.loads(result.stdout.strip().splitlines()[-1])
-            self.assertEqual(receipt['count'], 34)
+            self.assertEqual(receipt['count'], 36)
             print('PASS: ' + '; '.join(receipt['checks']))
 
 

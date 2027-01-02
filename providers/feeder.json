@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "feeder",
   "name": "Feeder NR",
-  "version": "Feeder 1.19.1-beta.1 / RenoDX 8.5.0-rc10 (rtxForge live settings 3)",
+  "version": "Feeder 2.0.0 / RenoDX 8.5.0-rc10 (rtxForge live settings 3)",
   "platform": "windows-x64-d3d11",
   "distribution": "Pinned verified downloads managed by rtxForge; local imports are optional overrides.",
   "assets": {
@@ -11,8 +11,8 @@
       "size": 5592064
     },
     "dlss5-feed.addon64": {
-      "sha256": "e01d8c07a5317566518d26d08fb58b0672547080f33780e1d9be46c043dd7a88",
-      "size": 344576
+      "sha256": "d2b940c7617f8bc418ee0b02d3aed28cfd58e44e6095f0f862b6ff96a4388ffa",
+      "size": 387584
     },
     "renodx-dlss5.addon64": {
       "sha256": "07d306db5f0e3f187e3e23dafd95c69517308ce35e6872dca3ff4438bc9412f8",
@@ -23,8 +23,8 @@
       "size": 58956912
     },
     "reshade-shaders/Shaders/DLSS5_Feed.fx": {
-      "sha256": "c4ba1610df8e1593faa7c203d6d0517058d3a8ecf2dfda18ca67849844391456",
-      "size": 52600
+      "sha256": "72f537693374f5d2f63900cccb1cf48dd067dde3ef982c94086c8801448d5f6d",
+      "size": 238375
     },
     "reshade-shaders/Shaders/include/lumenite_ColorManagement.fxh": {
       "sha256": "116d3c41cd48f7787a2ed87eefc65fb2d9083fc1ab609766a3fbcca3e62649a6",
@@ -76,9 +76,21 @@
     ],
     "dlss5-feed.addon64": [
       {
+        "version": "1.19.1-beta.1",
+        "sha256": "e01d8c07a5317566518d26d08fb58b0672547080f33780e1d9be46c043dd7a88",
+        "size": 344576
+      },
+      {
         "version": "1.19.0",
         "sha256": "2b8c905012fd464ddf0554c6b178cba55030ec10eb917acdcee0e7a2376fe4dd",
         "size": 343552
+      }
+    ],
+    "reshade-shaders/Shaders/DLSS5_Feed.fx": [
+      {
+        "version": "1.19.1-beta.1",
+        "sha256": "c4ba1610df8e1593faa7c203d6d0517058d3a8ecf2dfda18ca67849844391456",
+        "size": 52600
       }
     ]
   },
@@ -99,10 +111,10 @@
   "sources": [
     {
       "name": "DLSS5-Feeder",
-      "version": "1.19.1-beta.1",
-      "commit": "08967d6564a2037f5ece62b818150ac7f4cf1eef",
-      "url": "https://github.com/jlrouzies-fr/DLSS5-Feeder/releases/tag/v1.19.1-beta.1",
-      "license": "https://github.com/jlrouzies-fr/DLSS5-Feeder/blob/08967d6564a2037f5ece62b818150ac7f4cf1eef/LICENSE"
+      "version": "2.0.0",
+      "commit": "9bd0af3dfe2d9e13537f737f45aea0daa97a6dcd",
+      "url": "https://github.com/jlrouzies-fr/DLSS5-Feeder/releases/tag/v2.0.0",
+      "license": "https://github.com/jlrouzies-fr/DLSS5-Feeder/blob/9bd0af3dfe2d9e13537f737f45aea0daa97a6dcd/LICENSE"
     },
     {
       "name": "RenoDX DLSS5",

@@ -20,10 +20,10 @@ DEFAULTS['mfg_default_revision']=MFG_DEFAULT_REVISION
 DEFAULTS['skynizz_proton']=os.name!='nt'
 DEFAULTS['feature_controls']={}
 DEFAULTS['separate_game_details']=False
-# Linux starts on Skynizz now that it runs under Proton; Windows keeps y4my.
+# Linux retains Skynizz; new Windows settings prefer the experimental Wilsjo2 NR host.
 # Saved settings keep whatever provider they name.
 def default_provider(os_name=None):
-    return 'y4my' if (os_name or os.name)=='nt' else 'skynizz'
+    return 'wilsjo2' if (os_name or os.name)=='nt' else 'skynizz'
 DEFAULTS['runtime_provider']=default_provider()
 DEFAULTS.update(game_overlay_settings={}, overlay_theme='clear', overlay_live_stats=True, overlay_welcome=True,
                 overlay_welcome_position='top-center', vulkan_mfg_native_menu=False, vulkan_experimental=False, overlay_appearance={})

@@ -26,7 +26,11 @@ def package(config, mode, settings):
         e.Y4MY_PROVIDER = dict(custom)
     elif selected == 'skynizz':
         e.Y4MY_PROVIDER = engine_bridge.selected_skynizz_release(settings, mode)
-    engine_bridge.payload(e, config, mode)
+    if selected == 'wilsjo2':
+        import wilsjo2_provider
+        wilsjo2_provider.download_only(config, e.Y4MY_PROVIDER)
+    else:
+        engine_bridge.payload(e, config, mode)
     if mode != 'mfg-only' and not settings.get('nr_runtime'):
         import vulkan_app
         try:

@@ -2291,6 +2291,33 @@ class CoreHardeningTests(unittest.TestCase):
         self.assertIn("changed externally", str(cm.exception))
         self.assertEqual(managed.read_bytes(), b"external-change")
 
+    def test_managed_refresh_preserves_unchanged_support_files_and_retires_only_delta(self):
+        self.game.dlss = True
+        self.game.dlssg = True
+        meta = {"name": "fixture.zip", "sha256": "d" * 64, "known_tag": "fixture"}
+        original_tree = self.target / "OptiScaler"
+        original_tree.mkdir()
+        (original_tree / "original.dll").write_bytes(b"original-tree")
+        first = self._sm86_payload()
+        self.m.install_target(self.game, first, meta, "sm86")
+        stable = self.target / "OptiScaler" / "core.dll"
+        before = stable.stat()
+        baseline = self.m.load_baseline(self.target)
+        new = dict(first)
+        del new["OptiScaler/dlssg_sm86/dlssg_sm86.dll"]
+        new["OptiScaler/new.dll"] = b"new-component"
+        preview = self.m.install_target(self.game, new, meta, "sm86", dry_run=True)
+        self.assertEqual(preview["retired_support_files"], ["OptiScaler/dlssg_sm86/dlssg_sm86.dll"])
+        self.m.install_target(self.game, new, meta, "sm86")
+        self.assertEqual(stable.read_bytes(), b"core-v1")
+        self.assertEqual((stable.stat().st_ino, stable.stat().st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+        self.assertFalse((original_tree / "dlssg_sm86" / "dlssg_sm86.dll").exists())
+        self.assertEqual((original_tree / "new.dll").read_bytes(), b"new-component")
+        self.assertEqual(self.m.load_baseline(self.target)["originals"], baseline["originals"])
+        self.m.restore_target(self.game)
+        self.assertEqual([p.name for p in original_tree.iterdir()], ["original.dll"])
+        self.assertEqual((original_tree / "original.dll").read_bytes(), b"original-tree")
+
     def test_interrupted_first_install_can_resume_when_original_optiscaler_tree_matches_backed_baseline(self):
         self.game.dlss = True
         self.game.dlssg = True

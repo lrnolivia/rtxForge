@@ -324,8 +324,8 @@ public sealed record HardwareInfo(string Gpu, string Driver, string Vram, string
 public sealed class ForgeSettings
 {
     [JsonPropertyName("auto_update")] public bool AutoUpdate { get; set; } = true;
-    // Skynizz + Universal MFG is the Windows flagship.
-    string runtimeProvider = "skynizz";
+    // Fresh Windows NR settings use the newer Wilsjo2 candidate; existing selections survive.
+    string runtimeProvider = "wilsjo2";
     /// <summary>
     /// The package for games with DLSS. Games without DLSS use Feeder NR automatically, so the
     /// retired Feeder-only choice ("feeder") reads as Skynizz, the Feeder route's DLSS partner.
@@ -342,14 +342,14 @@ public sealed class ForgeSettings
     [JsonPropertyName("game_packages")] public Dictionary<string, string> GamePackages { get; set; } = [];
     /// <summary>Packages a game can choose on Windows. Feeder NR stays automatic for DX11 games and DX12 games without DLSS,
     /// and confirmed Vulkan games use the Vulkan package automatically.</summary>
-    public static readonly (string Key, string Name)[] GamePackageChoices = [("skynizz", "Skynizz NR"), ("dlss-unlocked", "DLSS-Unlocked")];
+    public static readonly (string Key, string Name)[] GamePackageChoices = [("skynizz", "Skynizz NR"), ("dlss-unlocked", "DLSS-Unlocked"), ("wilsjo2", "Wilsjo2 NR (Experimental)")];
     /// <summary>MFG packages that pair with Skynizz NR, as MfgProvider values.</summary>
     public static readonly (string Key, string Name)[] MfgPackageNames =
         [("universal", "Universal MFG"), ("integrated", "Integrated MFG unlock"), ("mfg-unlock", "MFG Unlock")];
     public static string MfgName(string key) => MfgPackageNames.FirstOrDefault(c => c.Key == key).Name ?? key;
     /// <summary>A package's name as installed now: Skynizz NR is named with the MFG package it pairs with.</summary>
     public string PackageName(string key) => key == "skynizz" ? "Skynizz NR + " + MfgName(MfgProvider)
-        : key == "vulkan-native" ? "Vulkan NR + Universal MFG" : GamePackageChoices.FirstOrDefault(c => c.Key == key).Name ?? key;
+        : key == "vulkan-native" ? "Vulkan NR + Universal MFG" : key == "wilsjo2" ? "Wilsjo2 NR (Experimental)" : GamePackageChoices.FirstOrDefault(c => c.Key == key).Name ?? key;
     /// <summary>A game's package choices for both UIs: "" follows the library package.</summary>
     public (string[] Keys, string[] Captions) GamePackageOptions() =>
         (["", .. GamePackageChoices.Select(c => c.Key)], ["Library package · " + PackageName(RuntimeProvider), .. GamePackageChoices.Select(c => PackageName(c.Key))]);
@@ -364,7 +364,8 @@ public sealed class ForgeSettings
         if (game.UsesVulkan && game.Installed) return "vulkan-native";
         if (game.UsesFeeder) return RuntimeProvider;
         if (operation == "repair" && game.Installed && Known(game.RuntimeProvider)) return game.RuntimeProvider!;
-        return GamePackages.TryGetValue(game.Id, out var chosen) && Known(chosen) ? chosen : RuntimeProvider;
+        return GamePackages.TryGetValue(game.Id, out var chosen) && Known(chosen) ? chosen :
+            RuntimeProvider == "wilsjo2" && game.Installed && Known(game.RuntimeProvider) ? game.RuntimeProvider! : RuntimeProvider;
     }
     [JsonPropertyName("nr_runtime")] public string NrRuntime { get; set; } = "";
     /// <summary>

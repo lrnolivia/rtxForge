@@ -2,10 +2,10 @@
 
 PACKAGES = {
     'skynizz': 'Skynizz', 'y4my': 'y4my Multipass', 'dlss-unlocked': 'DLSS-Unlocked',
-    'feeder': 'Feeder NR', 'vulkan-native': 'Native Vulkan', 'custom': 'Custom package',
+    'feeder': 'Feeder NR', 'vulkan-native': 'Native Vulkan', 'custom': 'Custom package', 'wilsjo2':'Wilsjo2 NR',
 }
 INJECTORS = {"skynizz": "OptiScaler", "y4my": "OptiScaler", "dlss-unlocked": "OptiScaler",
-             "feeder": "Feeder", "vulkan-native": "Native Vulkan"}
+             "feeder": "Feeder", "vulkan-native": "Native Vulkan", "wilsjo2":"OptiScaler"}
 MODES = {'nr-only': 'NR only', 'nr-mfg': 'NR + MFG', 'mfg-only': 'MFG only'}
 
 

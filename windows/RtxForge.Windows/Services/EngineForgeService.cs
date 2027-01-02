@@ -237,7 +237,7 @@ public sealed partial class EngineForgeService : IForgeService, IDisposable
     JsonObject OwnPackage(JsonObject row)
     {
         if (row["game"]?.ToString() is not { } id || !Settings.GamePackages.TryGetValue(id, out var package) || package == Settings.RuntimeProvider
-            || row[package == "skynizz" ? "skynizz_blocked" : "package_blocked"] is not JsonValue verdict) return row;
+            || row[package is "skynizz" or "wilsjo2" ? "skynizz_blocked" : "package_blocked"] is not JsonValue verdict) return row;
         row["blocked"] = verdict.DeepClone();
         return row;
     }

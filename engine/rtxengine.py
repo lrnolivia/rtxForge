@@ -4150,9 +4150,8 @@ class _RepairKeeper:
 def _verify_optiscaler_tree_refresh_safe(target: Path, baseline: dict, digest=None, keep=None) -> None:
     """Refuse refresh if the managed OptiScaler binary tree acquired drift.
 
-    Refresh intentionally replaces this whole provider-owned subtree. Anything
-    not provably written by the current/prior rtxEngine install is therefore an
-    ownership conflict, not something an ordinary refresh may erase.
+    Anything not provably written by the current/prior install is an ownership
+    conflict. Verify the entire boundary even when only one component changes.
     """
     digest = digest or sha256_file
     tree = target / "OptiScaler"
@@ -4177,6 +4176,7 @@ def _verify_optiscaler_tree_refresh_safe(target: Path, baseline: dict, digest=No
 
     expected = _refresh_expected_file_hashes(baseline)
     for path in sorted(tree.rglob("*"), key=lambda p: p.as_posix().casefold()):
+        require(not path.is_symlink(), f"Unsafe entry inside managed OptiScaler tree: {path}")
         if path.is_dir():
             continue
         require(path.is_file() and not path.is_symlink(), f"Unsafe entry inside managed OptiScaler tree: {path}")
@@ -4186,6 +4186,33 @@ def _verify_optiscaler_tree_refresh_safe(target: Path, baseline: dict, digest=No
         if digest(path) not in allowed:
             require(keep is not None, f"Managed OptiScaler tree file changed externally; refusing refresh: {rel}")
             keep(rel, path)
+
+def _optiscaler_tree_delta(target: Path, baseline: dict | None, payload: dict[str, bytes]) -> list[str] | None:
+    """Return retired managed leaf paths, or None for a fresh/recovery rebuild.
+
+    A healthy installed tree has already passed the complete drift and boundary
+    preflight. Its unchanged files need not be deleted merely to reinstall the
+    same bytes. Interrupted installs still use the established recovery route.
+    """
+    if not baseline or baseline.get("status") != "active" or not baseline.get("current"):
+        return None
+    tree = target / "OptiScaler"
+    if not tree.exists():
+        return []
+    desired = {rel.casefold() if os.name == "nt" else rel for rel in payload}
+    expected = _refresh_expected_file_hashes(baseline)
+    retired = []
+    for path in tree.rglob("*"):
+        require(not path.is_symlink(), f"Unsafe entry inside managed OptiScaler tree: {path}")
+        if path.is_dir():
+            continue
+        rel = path.relative_to(target).as_posix()
+        key = rel.casefold() if os.name == "nt" else rel
+        if key not in desired:
+            require(rel.casefold() in expected, f"Unowned provider path: {rel}")
+            retired.append(rel)
+    return sorted(retired, key=str.casefold)
+
 
 def _verify_root_payload_refresh_safe(target: Path, baseline: dict, payload: dict[str, bytes], ini_key: str, digest=None, keep=None) -> None:
     """Refuse to overwrite externally changed files rtxEngine already owns.
@@ -4654,6 +4681,21 @@ def install_target(
 
     target = game.target_dir
     existing_baseline = load_baseline(target)
+    prior_record = (existing_baseline or {}).get("current") or {}
+    prior_mode = prior_record.get("feature_mode")
+    mode_transition = bool(prior_mode and prior_mode != feature_mode)
+    if mode_transition and prior_record.get("provider_id") == "skynizz":
+        recorded_release = (prior_record.get("archive") or {}).get("release") or {}
+        require((existing_baseline or {}).get("status") == "active" and is_skynizz_bridge
+                and {prior_mode, feature_mode} == {"mfg-only", "nr-mfg"}
+                and (recorded_release.get("mfg_component") or {}).get("id") == "universal"
+                and recorded_release.get("mfg_component") == mfg_component
+                and recorded_release.get("sha256") == Y4MY_PROVIDER.get("sha256"),
+                "Changing features requires the same recorded Skynizz bridge and Universal MFG.")
+        # The still-installed component retains its tuning, regardless of the
+        # library defaults submitted with the existing Install action.
+        preserve_visual_settings = True
+        mfg_multiplier = (prior_record.get("compatibility_policy") or {}).get("mfg_multiplier") or mfg_multiplier
     if package_update:
         recorded = (existing_baseline or {}).get("current") or {}
         require((existing_baseline or {}).get("status") == "active"
@@ -4782,12 +4824,12 @@ def install_target(
         # native Ada unlock and the Streamline/DLSS-G companion stack.
         mfg_proxy = None
 
-    if package_update:
+    if package_update or (mode_transition and is_skynizz):
         require(chosen_proxy == prior_proxy and build_launch_options(chosen_proxy, reshade, mfg_proxy) == prior.get("launch_options"),
                 "The game’s loader route changed. Repair feature files before updating.")
     payload = dict(base_payload)
     preserved_configs = set()
-    if package_update and mfg_component and mfg_component.get("id") == "universal":
+    if (package_update or mode_transition) and mfg_component and mfg_component.get("id") == "universal":
         from universal_mfg_provider import CONTROL
         control = target / CONTROL
         if CONTROL in payload and (control.exists() or control.is_symlink()):
@@ -4989,14 +5031,16 @@ def install_target(
                                           {name: data for name, data in payload.items() if name not in preserved_configs},
                                           ini_key, digest, keep)
 
+    tree_delta = _optiscaler_tree_delta(target, existing_baseline, payload)
     if dry_run:
         stale = stale_owned_proxies(target, chosen_proxy, reshade)
         if projection is not None:
             projection.update(payload=payload, remove=stale, proxy=chosen_proxy,
                               provider=Y4MY_PROVIDER.get("id", "y4my"), mode=feature_mode)
-        return {"proxy":chosen_proxy, "files":sorted(payload), "remove":stale,
+        return {"proxy":chosen_proxy, "files":sorted(payload), "remove":sorted(set(stale) | set(tree_delta or [])),
                 "launch_options":build_launch_options(chosen_proxy,reshade),
                 "restored_support_tree":restored_support_tree,
+                "retired_support_files":tree_delta or [],
                 "repair_changed":list(keep.files) if keep else [],
                 "repair_recorded":list(keep.recorded) if keep else [],
                 "feature_mode":feature_mode, "effects_enabled":enable_effects,
@@ -5102,10 +5146,26 @@ def install_target(
                 not hazards,
                 f"Current OptiScaler has an unsafe filesystem boundary: {hazards[0] if hazards else 'unknown'}",
             )
-            if ensure_tree_replaceable(opti, f"{game.name} OptiScaler"):
-                repaired.append(str(opti))
-            shutil.rmtree(opti)
-            _sync_filesystem(target)
+            if tree_delta is None:
+                if ensure_tree_replaceable(opti, f"{game.name} OptiScaler"):
+                    repaired.append(str(opti))
+                shutil.rmtree(opti)
+                _sync_filesystem(target)
+            else:
+                # Remove only retired provider leaves; keep shared support files
+                # in place. The original tree backup is still immutable.
+                expected = _refresh_expected_file_hashes(baseline)
+                for rel in tree_delta:
+                    path = _target_member_path(target, rel)
+                    if not path.exists():
+                        continue
+                    require(path.is_file() and not path.is_symlink(), f"Unsafe retired provider file: {rel}")
+                    if sha256_file(path) not in expected.get(rel.casefold(), set()):
+                        require(keep is not None, f"Managed OptiScaler tree file changed externally; refusing refresh: {rel}")
+                        keep(rel, path)
+                    if ensure_file_replaceable(path, f"{game.name} retired provider file"):
+                        repaired.append(str(path))
+                    durable_unlink(path)
 
         for name in stale_proxies:
             p = target / name
@@ -5114,24 +5174,16 @@ def install_target(
                     repaired.append(str(p))
                 durable_unlink(p)
 
-        # Root package files can also be inherited from old Windows-side mods.
-        # Repair only the exact existing files this archive will overwrite.
-        for rel in sorted(payload, key=str.casefold):
-            if rel.casefold().startswith("optiscaler/"):
-                continue
-            dst = target / rel
-            if dst.is_file() and not dst.is_symlink():
+        for rel, data in sorted(payload.items(), key=lambda item: item[0].casefold()):
+            dst = _target_member_path(target, rel)
+            # An unchanged component stays in place, without even a permission
+            # repair probe. Verify its current bytes before making that decision.
+            if dst.exists():
+                require(dst.is_file() and not dst.is_symlink(), f"Unsafe package file: {rel}")
+                if dst.stat().st_size == len(data) and sha256_file(dst) == installed_hashes[rel]:
+                    continue
                 if ensure_file_replaceable(dst, f"{game.name} package file"):
                     repaired.append(str(dst))
-
-        for rel, data in sorted(payload.items(), key=lambda item: item[0].casefold()):
-            dst = target / rel
-            dst.resolve().relative_to(target.resolve())
-            # A file already holding these exact bytes (a refresh, or the game's
-            # own NR model) is verified in place instead of rewritten.
-            if (dst.is_file() and not dst.is_symlink() and dst.stat().st_size == len(data)
-                    and sha256_file(dst) == installed_hashes[rel]):
-                continue
             atomic_write(dst, data, 0o644)
             require(sha256_file(dst) == installed_hashes[rel], f"Write verification failed: {rel}")
 

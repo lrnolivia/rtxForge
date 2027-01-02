@@ -600,6 +600,29 @@ assert (universal/'OptiScaler.ini').read_text()==ini
 run(service.prepare([scan(universal)],'nr-mfg','uninstall',visual_settings=settings))
 assert files(universal)==universal_before
 checks.append('Universal MFG installs its pinned OptiScaler plugin, disables the internal unlock, keeps native DLSS-G, repairs in place and restores original files')
+modular=game('ModularUniversal');(modular/'nvngx_dlssg.dll').write_bytes(fixtures.pe())
+modular_before=files(modular)
+modular_settings=settings | {'mfg_provider':'universal','mfg_multiplier':4}
+run(service.prepare([scan(modular)],'mfg-only','install',visual_settings=modular_settings))
+plugin=modular/universal_mfg_provider.PLUGIN
+plugin_before=plugin.stat()
+mfg_control=(modular/universal_mfg_provider.CONTROL)
+saved=json.loads(mfg_control.read_bytes());saved['multiplier']=4;mfg_control.write_text(json.dumps(saved))
+mfg_before=mfg_control.read_bytes()
+initial=module(service.config).load_baseline(modular)
+run(service.prepare([scan(modular)],'nr-mfg','install',visual_settings=modular_settings | {'mfg_multiplier':2}))
+assert (modular/'nvngx_dlssnr.dll').is_file()
+assert (plugin.stat().st_ino,plugin.stat().st_mtime_ns)==(plugin_before.st_ino,plugin_before.st_mtime_ns)
+assert mfg_control.read_bytes()==mfg_before
+assert scan(modular)['mfg_multiplier']==4
+assert module(service.config).load_baseline(modular)['created_utc']==initial['created_utc']
+run(service.prepare([scan(modular)],'mfg-only','install',visual_settings=modular_settings))
+assert not (modular/'nvngx_dlssnr.dll').exists()
+assert (plugin.stat().st_ino,plugin.stat().st_mtime_ns)==(plugin_before.st_ino,plugin_before.st_mtime_ns)
+assert mfg_control.read_bytes()==mfg_before
+run(service.prepare([scan(modular)],'mfg-only','uninstall',visual_settings=modular_settings))
+assert files(modular)==modular_before
+checks.append('compatible feature transitions preserve Universal MFG bytes, tuning, and original baseline')
 collision=game('ExternalCollision');(collision/'nvngx_dlssg.dll').write_bytes(fixtures.pe())
 (collision/'ReShade64.dll').write_bytes(b'unmanaged host');collision_before=files(collision)
 review=service.prepare([scan(collision)],'nr-mfg','install',visual_settings=external_settings)
@@ -706,7 +729,7 @@ class WindowsSkynizzTest(unittest.TestCase):
                                     env=env, capture_output=True, text=True, timeout=180)
             self.assertEqual(result.returncode, 0, result.stderr[-12000:] + result.stdout[-3000:])
             receipt = json.loads(result.stdout.strip().splitlines()[-1])
-            self.assertEqual(receipt['count'], 34)
+            self.assertEqual(receipt['count'], 35)
             print('PASS: ' + '; '.join(receipt['checks']))
 
 

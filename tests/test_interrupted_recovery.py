@@ -123,5 +123,22 @@ class InterruptedInstallTest(unittest.TestCase):
             engine_bridge.check_switch(self.Engine, {'provider_id': 'dlss-unlocked', 'feature_mode': 'nr-mfg'}, 'mfg-only')
 
 
+class CompatibleFeatureTransitionTest(unittest.TestCase):
+    class Engine:
+        Y4MY_PROVIDER = {'id': 'skynizz'}
+
+    def test_existing_universal_bridge_can_change_nr_without_switching_loader(self):
+        current={'provider_id':'skynizz','feature_mode':'mfg-only',
+                 'archive':{'release':{'variant':'nr-mfg-bridge','mfg_component':{'id':'universal'}}}}
+        engine_bridge.check_switch(self.Engine,current,'nr-mfg')
+        current['feature_mode']='nr-mfg'
+        engine_bridge.check_switch(self.Engine,current,'mfg-only')
+        with self.assertRaisesRegex(t.Refusal,'changing feature profiles'):
+            engine_bridge.check_switch(self.Engine,current,'nr-only')
+        current['archive']['release']['mfg_component']={'id':'mfg-unlock'}
+        with self.assertRaisesRegex(t.Refusal,'changing feature profiles'):
+            engine_bridge.check_switch(self.Engine,current,'mfg-only')
+
+
 if __name__ == '__main__':
     unittest.main()

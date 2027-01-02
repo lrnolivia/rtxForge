@@ -291,10 +291,19 @@ def interrupted_install(baseline):
     return bool(baseline) and not installed_package(baseline) and bool(baseline.get('pending_install')) and baseline.get('status') in ('applying','interrupted')
 
 def check_switch(e,current,mode):
-    """Refuse switching mode or package over an installed one; its originals must be restored first."""
+    """Permit a feature delta on a compatible recorded recipe, never a blind provider swap."""
     if not current:return
-    t.need(current.get('feature_mode',mode)==mode,'Uninstall before changing feature profiles so original runtime files are restored')
     t.need(current.get('provider_id','y4my')==e.Y4MY_PROVIDER['id'],'Uninstall the current provider before switching providers; its original backups must be restored first')
+    old=current.get('feature_mode',mode)
+    if old==mode:return
+    release=(current.get('archive') or {}).get('release') or {}
+    # This exact bridge and Universal plugin can stay installed in either mode.
+    # Standalone NR, integrated MFG and other providers still require restoration
+    # until their transitions have a reviewed recipe.
+    t.need(current.get('provider_id')=='skynizz' and release.get('variant')=='nr-mfg-bridge'
+           and (release.get('mfg_component') or {}).get('id')=='universal'
+           and {old,mode}=={'mfg-only','nr-mfg'},
+           'Uninstall before changing feature profiles so original runtime files are restored')
 
 STEAM_OWNED=('localconfig.vdf','shortcuts.vdf','user.reg')
 

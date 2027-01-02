@@ -58,14 +58,18 @@ def payload(e,config,mode,archive=None):
     p=e.Y4MY_PROVIDER
     if p.get('id')=='wilsjo2':
         import wilsjo2_provider
-        t.need(mode=='nr-only' and cross_os.THIS_OS=='windows',
-               'Wilsjo2 is experimental NR Only on Windows; the combined route is not yet verified.')
+        t.need(cross_os.THIS_OS=='windows','Wilsjo2 is experimental on Windows only.')
+        recipe=wilsjo2_provider.recipe(p,mode,p.get('mfg_component'))
         source,notice=wilsjo2_provider.download_only(config,p)
-        data,meta=wilsjo2_provider.load_payload(e,Path(archive) if archive else source,p)
+        data,meta=wilsjo2_provider.load_payload(e,Path(archive) if archive else source,p,mode=mode)
         t.need(notice.is_file() and not notice.is_symlink() and t.digest(notice)==p['license']['sha256'],
                'Wilsjo2 license hash mismatch.')
         data['OptiScaler/licenses/Wilsjo2-LICENSE.txt']=notice.read_bytes()
-        return data,meta
+        if mode!='nr-only':
+            import universal_mfg_provider
+            data.update(universal_mfg_provider.load_payload(config,recipe['mfg_component']))
+        meta['release']=recipe
+        return wilsjo2_provider.select_mode_payload(data,mode),meta
     if p.get('id')=='skynizz':
         bridge=p.get('variant')=='nr-mfg-bridge'
         # Verifying the payload is OS-neutral. Under the Linux opt-in each game is
@@ -105,7 +109,14 @@ def payload(e,config,mode,archive=None):
             if p.get('mfg_component'):
                 owner=skynizz_provider.mfg_component_module(p['mfg_component'])
                 component=owner.validate(p['mfg_component'])
-                data.update(owner.load_payload(config,component))
+                if mode!='nr-only':
+                    data.update(owner.load_payload(config,component))
+                elif component.get('id')=='universal':
+                    # Preserve the recipe identity but do not load the removed plugin.
+                    # Its dormant per-game preferences are handled by the engine.
+                    pass
+                else:
+                    t.need(False,'Restore before switching this MFG component to NR Only.')
                 meta['mfg_component']=component
         return data,meta
     if p.get('custom'):
@@ -310,9 +321,13 @@ def check_switch(e,current,mode):
     # This exact bridge and Universal plugin can stay installed in either mode.
     # Standalone NR, integrated MFG and other providers still require restoration
     # until their transitions have a reviewed recipe.
+    component=release.get('mfg_component') or {}
+    if current.get('provider_id')=='wilsjo2':
+        t.need(not component or component.get('id')=='universal','Uninstall before changing MFG providers')
+        return
     t.need(current.get('provider_id')=='skynizz' and release.get('variant')=='nr-mfg-bridge'
-           and (release.get('mfg_component') or {}).get('id')=='universal'
-           and {old,mode}=={'mfg-only','nr-mfg'},
+           and (component.get('id')=='universal' or old=='nr-only' and mode=='nr-mfg' and not component and not release.get('mfg_native'))
+           and {old,mode} in ({'mfg-only','nr-mfg'}, {'nr-only','nr-mfg'}),
            'Uninstall before changing feature profiles so original runtime files are restored')
 
 STEAM_OWNED=('localconfig.vdf','shortcuts.vdf','user.reg')
@@ -534,7 +549,7 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
         package_catalog.validate_parameters(custom.get('parameters',{}))
         e.Y4MY_PROVIDER=dict(custom)
     releases={}; payload_cache={}; model_cache={}
-    if operation in ('install','repair') and selected!='skynizz' and not package_update:
+    if operation in ('install','repair') and selected not in ('skynizz','wilsjo2') and not package_update:
         data,meta=ui.work('Verifying '+e.Y4MY_PROVIDER['name'],payload,e,config,mode)
         if mode in ('nr-mfg','nr-only') and 'nvngx_dlssnr.dll' not in data:
             # Local-only for y4my; missing per-game model is a per-target refusal.
@@ -573,6 +588,21 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                 t.need(not row.get('blocked'),row.get('blocked',''))
             target_data,target_meta=data,meta
             installed=installed_package(baseline)
+            if selected=='wilsjo2' and operation in ('install','repair') and not package_update:
+                import wilsjo2_provider
+                check_switch(e,installed,mode)
+                prior=((installed or {}).get('archive') or {}).get('release') or selected_provider
+                t.need(mode=='nr-only' or settings.get('mfg_provider','universal')=='universal',
+                       'Wilsjo2 uses the separately pinned Universal MFG component.')
+                e.Y4MY_PROVIDER=wilsjo2_provider.recipe(prior,mode,prior.get('mfg_component'))
+                key=json.dumps(e.Y4MY_PROVIDER,sort_keys=True)+':'+mode
+                if key not in payload_cache:
+                    payload_cache[key]=ui.work('Verifying Wilsjo2 package',payload,e,config,mode)
+                target_data,target_meta=payload_cache[key]
+                if mode!='mfg-only' and settings.get('nr_runtime'):
+                    model_key=settings['nr_runtime']
+                    if model_key not in model_cache:model_cache[model_key]=e.load_user_nr_runtime(model_key,family=None)
+                    nr,nrmeta=model_cache[model_key]
             if installed and installed.get('provider_id')=='skynizz' and operation in ('reset','uninstall'):
                 t.need(cross_os.THIS_OS=='windows' or operation=='uninstall' or proton,LINUX_SKYNIZZ_REFUSAL)
                 e.Y4MY_PROVIDER=skynizz_provider.validate_release((installed.get('archive') or {}).get('release') or {})
@@ -586,6 +616,10 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                        'Update this installation on the system that owns its original backups')
                 if selected != 'skynizz':
                     previous_archive = installed.get('archive') or {}
+                    if selected=='wilsjo2':
+                        import wilsjo2_provider
+                        previous_release=previous_archive.get('release') or {}
+                        e.Y4MY_PROVIDER=wilsjo2_provider.recipe(selected_provider,mode,previous_release.get('mfg_component'))
                     t.need(previous_archive.get('sha256'), 'The installed package build could not be verified')
                     if update_identity(previous_archive) == update_identity(e.Y4MY_PROVIDER):
                         t.need(False, 'Already up to date')
@@ -637,8 +671,15 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                         releases[selection]=selected_skynizz_release(settings,mode)
                     release=dict(releases[selection])
                 t.need(mode not in ('nr-mfg','mfg-only') or release.get('variant')=='nr-mfg-bridge','NR + MFG requires the combined bridge; restore the stock NR-only package first.')
+                # An NR-only bridge has the same loader; add only the separately
+                # pinned Universal component, never change its recorded host.
+                if current and current.get('feature_mode')=='nr-only' and mode=='nr-mfg' and not release.get('mfg_component'):
+                    t.need(settings.get('mfg_provider','universal')=='universal' and not release.get('mfg_native'),
+                           'Adding MFG to this NR-only bridge requires Universal MFG.')
+                    import universal_mfg_provider
+                    release=skynizz_provider.validate_release(dict(release,mfg_component=universal_mfg_provider.pinned()))
                 e.Y4MY_PROVIDER=release
-                payload_key=json.dumps(release,sort_keys=True)
+                payload_key=json.dumps(release,sort_keys=True)+':'+mode
                 if payload_key not in payload_cache:
                     payload_cache[payload_key]=ui.work('Verifying Skynizz package',payload,e,config,mode)
                 target_data,target_meta=payload_cache[payload_key]
@@ -664,6 +705,8 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
             if baseline:
                 t.need(not any(v.get('kind') in ('tar_tree','tar_file') for v in baseline.get('originals',{}).values()),'Privileged backup requires terminal restore before desktop management')
             if shared:
+                t.need(cross_os.THIS_OS=='windows' or (shared.get('provider') or {}).get('id')!='wilsjo2',
+                       'Wilsjo2 on Proton has not been verified; restore its original files on Windows.')
                 t.need(cross_os.THIS_OS=='windows' or (shared.get('provider') or {}).get('id')!='skynizz' or proton,
                        LINUX_SKYNIZZ_REFUSAL)
                 ready.append(adopt_plan(e,g,row,shared,operation,mode,config=config))
@@ -683,6 +726,8 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                 # Installed with rtxForge on Linux: Windows loads it natively, so there is nothing to add.
                 t.need(False,'Installed with rtxForge on Linux. It already loads on Windows; restore its original files in rtxForge on Linux, where they are backed up.' if operation=='uninstall' else 'Installed with rtxForge on Linux. It already loads on Windows; nothing to change here.')
             if windows:
+                t.need((windows.get('provider') or {}).get('id')!='wilsjo2',
+                       'Wilsjo2 on Proton has not been verified; restore its original files on Windows.')
                 # Installed with rtxForge on Windows: adapt it for Linux instead of reinstalling.
                 if operation=='uninstall':
                     t.need(proton_prefix.load_record(prefix_state(e,g)),"Installed with rtxForge on Windows. Restore its original files in rtxForge on Windows, where they are backed up.")
@@ -725,7 +770,7 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                 if selected=='wilsjo2':
                     import wilsjo2_provider
                     unsupported = wilsjo2_provider.unsupported_controls(controls)
-                    detail = "Wilsjo2 NR Only · settings saved for next launch; in-game rtxForge live controls not supported. Use upstream OptiScaler menu."
+                    detail = "Experimental Wilsjo2 " + ("NR Only" if mode=="nr-only" else "with Universal MFG 1.8.2 (source API validated; gameplay unverified)") + " · settings saved for next launch; in-game rtxForge live controls not supported. Use upstream OptiScaler menu."
                     if unsupported:
                         detail += " Unsupported preset controls: " + ", ".join(unsupported)
                     preview = dict(preview, launch_options=detail + " · " + preview['launch_options'])
@@ -803,6 +848,10 @@ def share_install(e,g,review):
                 shared_provider['version'] = shared_provider['tag']
             else:
                 shared_provider = {'id':'skynizz','name':'Skynizz NR + MFG bridge','version':''}
+        elif installed_provider == 'wilsjo2':
+            import wilsjo2_provider
+            shared_provider = wilsjo2_provider.validate((current.get('archive') or {}).get('release') or {})
+            shared_provider['version'] = shared_provider['tag']
         elif installed_provider:
             shared_provider = dict(shared_provider, id=installed_provider)
         launch=e._launch_record_for_game(g) or {}

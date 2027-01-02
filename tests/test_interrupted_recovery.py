@@ -162,8 +162,12 @@ class CompatibleFeatureTransitionTest(unittest.TestCase):
         engine_bridge.check_switch(self.Engine,current,'nr-mfg')
         current['feature_mode']='nr-mfg'
         engine_bridge.check_switch(self.Engine,current,'mfg-only')
-        with self.assertRaisesRegex(t.Refusal,'changing feature profiles'):
-            engine_bridge.check_switch(self.Engine,current,'nr-only')
+        engine_bridge.check_switch(self.Engine,current,'nr-only')
+        current['feature_mode']='nr-only'
+        engine_bridge.check_switch(self.Engine,current,'nr-mfg')
+        del current['archive']['release']['mfg_component']
+        engine_bridge.check_switch(self.Engine,current,'nr-mfg')
+        current['feature_mode']='nr-mfg'
         current['archive']['release']['mfg_component']={'id':'mfg-unlock'}
         with self.assertRaisesRegex(t.Refusal,'changing feature profiles'):
             engine_bridge.check_switch(self.Engine,current,'mfg-only')

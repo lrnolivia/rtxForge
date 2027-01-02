@@ -395,6 +395,8 @@ def configure(e, source, saved=None, mode='nr-only', mfg_multiplier='auto', game
     if mode == 'nr-only' and getattr(e, 'Y4MY_PROVIDER', {}).get('variant') == 'nr-mfg-bridge':
         for key in ('AdaMfgUnlock', 'AdaBlackwellKernels', 'AmpereMfgUnlock'):
             text = e.set_ini_value(text, 'DLSSG', key, 'false')
+        if universal:
+            text = e.set_ini_value(text, 'Plugins', 'LoadAsiPlugins', 'false')
     if mode == 'mfg-only':
         text = e.set_ini_value(text, 'DlssNr', 'Enabled', 'false')
     if controls is not None:

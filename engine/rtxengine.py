@@ -2399,6 +2399,8 @@ def apply_mfg_preset(text: str, game: "Game", feature_mode: str, provider: dict,
     component = ((archive.get("release") or {}).get("mfg_component") if isinstance(archive, dict)
                  else provider.get("mfg_component"))
     external = bool(component) and component.get("id") != "universal"
+    if provider.get("id") == "wilsjo2" or provider.get("provider_id") == "wilsjo2":
+        require(not dynamic and not controls.get("dynamic_mfg"), "Dynamic MFG has not been validated with Wilsjo2; use Auto or Custom.")
     if dynamic and "dynamic_mfg" not in controls:
         require(skynizz and not external,
                 "Dynamic Multi-Frame Generation needs the Skynizz bridge with its integrated or Universal MFG. Choose Auto or Custom.")
@@ -2467,7 +2469,8 @@ def _reset_visual_settings(game: Game, *, dry_run: bool = False, nr_strength: st
         import wilsjo2_provider
         text, nr_values = wilsjo2_provider.configure(_ENGINE_MODULE, original,
             saved=original if feature_controls is not None else None, mode=mode,
-            nr_strength=visual_defaults(nr_strength)["DlssNr"]["Intensity"], controls=feature_controls)
+            nr_strength=visual_defaults(nr_strength)["DlssNr"]["Intensity"], controls=feature_controls, mfg_multiplier=mfg_multiplier,
+            mfg_component=((current.get("archive") or {}).get("release") or {}).get("mfg_component"), game=game)
         values = {"DlssNr": nr_values}
     elif current.get("provider_id") == "skynizz":
         import skynizz_provider
@@ -4666,7 +4669,8 @@ def _component_inventory(mode, proxy, hashes, archive, mfg):
     The shared provider archive is a conservative ownership boundary: bundled
     libraries are not classified as independently removable without a recipe.
     """
-    nr = {rel: digest for rel, digest in hashes.items() if rel == NR_RUNTIME_NAME}
+    nr = {rel: digest for rel, digest in hashes.items() if rel in (NR_RUNTIME_NAME, "nvngx.dll_dlssnr.dll", "OptiScaler/streamline/sl.dlss_nr.dll")
+          or rel.startswith(("OptiScaler/nvfp4/", "OptiScaler/weights/"))}
     fg = {}
     if mfg and mfg.get("id") == "universal":
         from universal_mfg_provider import PLUGIN, CONTROL, NOTICES
@@ -4716,7 +4720,7 @@ def install_target(
     is_wilsjo2 = Y4MY_PROVIDER.get("id") == "wilsjo2"
     is_skynizz = Y4MY_PROVIDER.get("id") == "skynizz"
     is_skynizz_bridge = is_skynizz and Y4MY_PROVIDER.get("variant") == "nr-mfg-bridge"
-    mfg_component = Y4MY_PROVIDER.get("mfg_component") if is_skynizz_bridge else None
+    mfg_component = Y4MY_PROVIDER.get("mfg_component") if is_skynizz_bridge or is_wilsjo2 else None
     if is_skynizz:
         import skynizz_provider
         desktop_platform = getattr(_ENGINE_MODULE, "DESKTOP_PLATFORM", "windows" if os.name == "nt" else "linux")
@@ -4738,15 +4742,32 @@ def install_target(
     if mode_transition and prior_record.get("provider_id") == "skynizz":
         recorded_release = (prior_record.get("archive") or {}).get("release") or {}
         require((existing_baseline or {}).get("status") == "active" and is_skynizz_bridge
-                and {prior_mode, feature_mode} == {"mfg-only", "nr-mfg"}
-                and (recorded_release.get("mfg_component") or {}).get("id") == "universal"
-                and recorded_release.get("mfg_component") == mfg_component
+                and {prior_mode, feature_mode} in ({"mfg-only", "nr-mfg"}, {"nr-only", "nr-mfg"})
+                and (mfg_component or {}).get("id") == "universal"
+                and (recorded_release.get("mfg_component") == mfg_component or
+                     prior_mode == "nr-only" and feature_mode == "nr-mfg"
+                     and not recorded_release.get("mfg_component") and not recorded_release.get("mfg_native"))
+                and recorded_release.get("variant") == "nr-mfg-bridge"
                 and recorded_release.get("sha256") == Y4MY_PROVIDER.get("sha256"),
                 "Changing features requires the same recorded Skynizz bridge and Universal MFG.")
         # The still-installed component retains its tuning, regardless of the
         # library defaults submitted with the existing Install action.
         preserve_visual_settings = True
         mfg_multiplier = (prior_record.get("compatibility_policy") or {}).get("mfg_multiplier") or mfg_multiplier
+        if prior_mode != "mfg-only" and feature_mode != "mfg-only":
+            nr_on_launch = prior_record.get("nr_on_launch")
+    if mode_transition and is_wilsjo2:
+        recorded_release = (prior_record.get("archive") or {}).get("release") or {}
+        require((existing_baseline or {}).get("status") == "active"
+                and prior_record.get("provider_id") == "wilsjo2"
+                and recorded_release.get("sha256") == Y4MY_PROVIDER.get("sha256")
+                and (mfg_component or {}).get("id") == "universal"
+                and (not recorded_release.get("mfg_component") or recorded_release["mfg_component"] == mfg_component),
+                "Feature changes require the same exact Wilsjo2 and Universal MFG recipe.")
+        preserve_visual_settings = True
+        mfg_multiplier = (prior_record.get("compatibility_policy") or {}).get("mfg_multiplier") or mfg_multiplier
+        if prior_mode != "mfg-only" and feature_mode != "mfg-only":
+            nr_on_launch = prior_record.get("nr_on_launch")
     if package_update:
         recorded = (existing_baseline or {}).get("current") or {}
         require((existing_baseline or {}).get("status") == "active"
@@ -4778,7 +4799,7 @@ def install_target(
     restored_support_tree = False
     if is_wilsjo2:
         import wilsjo2_provider
-        wilsjo2_provider.check_target(_ENGINE_MODULE, game, existing_baseline, feature_mode)
+        wilsjo2_provider.check_target(_ENGINE_MODULE, game, existing_baseline, feature_mode, package_update=package_update)
     if is_skynizz:
         restored_support_tree = skynizz_provider.check_target(_ENGINE_MODULE, game, existing_baseline, package_update=package_update)
     reshade = detect_reshade(target)
@@ -4878,7 +4899,7 @@ def install_target(
         # native Ada unlock and the Streamline/DLSS-G companion stack.
         mfg_proxy = None
 
-    if package_update or (mode_transition and is_skynizz):
+    if package_update or (mode_transition and (is_skynizz or is_wilsjo2)):
         require(chosen_proxy == prior_proxy and build_launch_options(chosen_proxy, reshade, mfg_proxy) == prior.get("launch_options"),
                 "The game’s loader route changed. Repair feature files before updating.")
     payload = dict(base_payload)
@@ -4886,7 +4907,7 @@ def install_target(
     if (package_update or mode_transition) and mfg_component and mfg_component.get("id") == "universal":
         from universal_mfg_provider import CONTROL
         control = target / CONTROL
-        if CONTROL in payload and (control.exists() or control.is_symlink()):
+        if (CONTROL in payload or (feature_mode == "nr-only" and (prior_record.get("installed_hashes") or {}).get(CONTROL))) and (control.exists() or control.is_symlink()):
             require(control.is_file() and not control.is_symlink(), "The Universal MFG settings path is not a regular file")
             raw = control.read_bytes()
             values = json.loads(raw)
@@ -4993,8 +5014,8 @@ def install_target(
         saved_ini = None
     if is_wilsjo2:
         text, nr_tuning = wilsjo2_provider.configure(_ENGINE_MODULE, ini_source, saved_ini,
-            mode=feature_mode, nr_strength=visual_defaults(nr_strength)["DlssNr"]["Intensity"],
-            controls=feature_controls if saved_ini is None or not preserve_visual_settings else None)
+            mode=feature_mode, nr_strength=visual_defaults(nr_strength)["DlssNr"]["Intensity"], mfg_multiplier=mfg_multiplier,
+            controls=feature_controls if saved_ini is None or not preserve_visual_settings else None, mfg_component=mfg_component, game=game)
         visual_tuning = {"DlssNr": nr_tuning}
     elif is_skynizz:
         text, nr_tuning = skynizz_provider.configure(_ENGINE_MODULE, ini_source, saved_ini, mode=feature_mode, mfg_multiplier=mfg_multiplier, game=game,
@@ -5059,7 +5080,9 @@ def install_target(
         if not enable_effects or is_dlss_unlocked:
             text = set_ini_value(text, "DlssNr", "Enabled", "false")
         nr_tuning = visual_tuning.get("DlssNr", visual_defaults(nr_strength)["DlssNr"])
-    if saved_ini is None or not preserve_visual_settings:
+    if saved_ini is None or not preserve_visual_settings or (
+            mode_transition and prior_mode == "nr-only" and feature_mode == "nr-mfg"
+            and not ((prior_record.get("archive") or {}).get("release") or {}).get("mfg_component")):
         text = apply_mfg_preset(text, game, feature_mode, Y4MY_PROVIDER, feature_controls)
     require(nr_on_launch is None or type(nr_on_launch) is bool, "Invalid NR launch choice")
     if nr_on_launch is not None:
@@ -5268,7 +5291,7 @@ def install_target(
             "mfg_provider": ({**mfg_component, "ownership": "managed-optiscaler-plugin" if mfg_component.get("id") == "universal" else "managed-addon",
                               "shared_proxy": chosen_proxy,
                               "enabled": enable_effects and feature_mode != "nr-only", "activation": "startup",
-                              "runtime_verified": False} if mfg_component else (
+                              "runtime_verified": False} if mfg_component and feature_mode != "nr-only" else (
                 {
                     "name": Y4MY_PROVIDER["name"],
                     "version": Y4MY_PROVIDER["tag"],
@@ -5290,7 +5313,7 @@ def install_target(
                 "activation": "startup" if nr_tuning.get("Enabled", "false").lower() == "true" else "manual-after-launch",
                 "runtime_verified": False, "placement": "pre-sr" if nr_tuning.get("RunBeforeSR") == "true" else "upstream-configured",
                 "working_scale": nr_tuning.get("WorkingScale", "auto"), "passes": nr_tuning.get("Passes", "auto"),
-                "menu_key": "Insert", "mfg": "unmanaged", "control_status": "saved/restart-required",
+                "menu_key": "Insert", "mfg": "Universal MFG plugin; runtime unverified" if mfg_component and feature_mode != "nr-only" else "unmanaged", "control_status": "saved/restart-required",
             } if is_wilsjo2 else {
                 "enabled": nr_tuning.get("Enabled", "auto").lower() == "true",
                 "activation": "startup" if nr_tuning.get("Enabled", "false").lower() == "true" else "manual-after-launch", "runtime_verified": False,
@@ -5320,7 +5343,7 @@ def install_target(
                 "dxgi_spoofing": False,
                 "vulkan_spoofing": False,
                 "upscaler_route": "auto-first-launch",
-                "mfg_route": ("disabled-nr-only" if is_wilsjo2 or (is_skynizz_bridge and feature_mode == "nr-only") else
+                "mfg_route": ("disabled-nr-only" if (is_wilsjo2 or is_skynizz_bridge) and feature_mode == "nr-only" else
                               ("native-dlssg-universal-plugin" if mfg_component.get("id") == "universal" else "native-ada-mfg-unlock-addon") if mfg_component else "native-ada-skynizz-bridge-armed" if is_skynizz_bridge else "unmanaged-skynizz-nr-only" if is_skynizz else
                               ("native-game-dlssg-ada-unlock" if is_dlss_unlocked else "native-ada-y4my-v4-armed") if family == "ada" else "disabled-sm86"),
                 "native_mfg_fallback": bool(native_mfg_fallback) if is_dlss_unlocked else False,

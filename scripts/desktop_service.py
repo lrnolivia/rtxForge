@@ -121,7 +121,7 @@ class DesktopService:
                         if isinstance(model, dict):
                             row['nr_runtime'] = {key: model[key] for key in ('version', 'sha256') if key in model}
                         component = release.get('mfg_component')
-                        universal=bool(component) and component.get('id')=='universal'
+                        universal=bool(component) and component.get('id')=='universal' and current['feature_mode']!='nr-only'
                         row['dynamic_mfg_available']=current.get('provider_id')=='skynizz' and not component
                         if universal:
                             # Only where the plugin has seen the game's DLSS-G report Dynamic support.
@@ -134,7 +134,7 @@ class DesktopService:
                         if universal:
                             row['effects_enabled']=ini.get('Plugins',{}).get('LoadAsiPlugins','false').split(';',1)[0].strip().lower()=='true'
                             row['mfg_route']='Native DLSS-G · Universal MFG '+component.get('version','')
-                        elif component:
+                        elif component and component.get('id')!='universal' and current['feature_mode']!='nr-only':
                             import ada_mfg_provider
                             try:
                                 row.update(ada_mfg_provider.configured_state(config.parent,component))

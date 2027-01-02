@@ -14,6 +14,15 @@ def game(name, **values):
 
 
 class RouteTest(unittest.TestCase):
+    def test_wilsjo2_default_is_modular_and_old_installs_keep_their_host(self):
+        settings = {"runtime_provider": "wilsjo2"}
+        for mode in ("nr-only", "mfg-only", "nr-mfg"):
+            self.assertEqual(plan.route(game("Fresh"), "install", mode, settings), "wilsjo2")
+            self.assertEqual(plan.route(game("PreviouslyInstalled", installed=True, runtime_provider="skynizz"),
+                                        "install", mode, settings), "skynizz")
+        explicit = dict(settings, game_packages={"/games/Fresh":"dlss-unlocked"})
+        self.assertEqual(plan.route(game("Fresh"), "install", "nr-only", explicit), "dlss-unlocked")
+
     def test_routes_follow_the_desktop_rules(self):
         route = lambda row, operation='install', mode='nr-mfg', settings=SETTINGS: plan.route(row, operation, mode, settings)
         self.assertEqual(route(game('A', adoption_available=True)), 'adopt')

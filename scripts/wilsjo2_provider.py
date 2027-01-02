@@ -35,6 +35,21 @@ def validate(record):
     return dict(expected)
 
 
+def recipe(record, mode, component=None):
+    result = validate(record)
+    if mode in ("nr-mfg", "mfg-only"):
+        import universal_mfg_provider
+        component = universal_mfg_provider.validate(component or universal_mfg_provider.pinned())
+        t.need(component["version"] == "1.8.2", "Only the reviewed Universal MFG 1.8.2 API is supported.")
+        result["mfg_component"] = component
+    elif mode == "nr-only" and component:
+        # Remember a removed component's pin for an exact future re-add.
+        import universal_mfg_provider
+        result["mfg_component"] = universal_mfg_provider.validate(component)
+        t.need(result["mfg_component"]["version"] == "1.8.2", "Unknown retained Universal MFG API.")
+    return result
+
+
 def members(source):
     entries = source.infolist()
     t.need(len(entries) <= 1024, "Too many Wilsjo2 archive entries")
@@ -82,7 +97,7 @@ def download_only(config, record):
     return archive, license_path
 
 
-def load_payload(engine, archive, record):
+def load_payload(engine, archive, record, mode="nr-only"):
     record = validate(record)
     archive = Path(archive)
     t.need(archive.is_file() and not archive.is_symlink() and archive.absolute() == archive.resolve()
@@ -91,6 +106,10 @@ def load_payload(engine, archive, record):
     work = engine._payload_workdir()
     with zipfile.ZipFile(archive) as source:
         for entry, name in members(source):
+            # Validate the full ZIP member table, but do not decompress 1.7 GiB
+            # of dedicated neural kernels when only MFG is requested.
+            if mode == "mfg-only" and name.startswith(("OptiScaler/nvfp4/", "OptiScaler/weights/")):
+                continue
             dest = work.root / ("dxgi.dll" if name == "OptiScaler.dll" else name)
             dest.parent.mkdir(parents=True, exist_ok=True)
             with source.open(entry) as reader, dest.open("xb") as writer:
@@ -107,8 +126,15 @@ def load_payload(engine, archive, record):
     return payload, {**record, "provider":record["name"], "release":record, "path":str(archive)}
 
 
+def select_mode_payload(payload, mode):
+    if mode != "mfg-only":
+        return payload
+    return {name: data for name, data in payload.items()
+            if not name.startswith(("OptiScaler/nvfp4/", "OptiScaler/weights/"))}
+
+
 def configure(engine, source, saved=None, *, mode="nr-only", mfg_multiplier="auto", nr_strength=1.0,
-              sharpening_strength=0.5, controls=None, mfg_component=None):
+              sharpening_strength=0.5, controls=None, mfg_component=None, game=None):
     """Apply documented upstream keys, not the private Skynizz bridge schema."""
     text = (saved if saved is not None else source).decode("utf-8-sig")
     if saved is None:
@@ -120,13 +146,28 @@ def configure(engine, source, saved=None, *, mode="nr-only", mfg_multiplier="aut
             for key, value in values.items():
                 text = engine.set_ini_value(text, section, key, value)
     # The standard upstream package does not contain any integrated MFG unlock.
-    if mfg_component:
+    if mfg_component and mode != "nr-only":
         import universal_mfg_provider
         t.need(mfg_component.get("id") == universal_mfg_provider.ID,
                "Wilsjo2 can only be paired with the separately reviewed Universal MFG component.")
         text = universal_mfg_provider.configure(engine, text)
+        # Upstream v0.10.3.3 implements plugin API v3. Use Universal's
+        # documented real DLSS-G route rather than the private Skynizz bridge.
+        for key, value in {"Enabled":"auto", "FGInput":"dlssg", "FGOutput":"dlssg",
+                           "FGNvngxReplacement":"None"}.items():
+            text = engine.set_ini_value(text, "FrameGen", key, value)
+        if saved is None:
+            for key, value in engine.visual_defaults(2, mfg_multiplier, .5)["DLSSG"].items():
+                text = engine.set_ini_value(text, "DLSSG", key, value)
     else:
         text = engine.set_ini_value(text, "Plugins", "LoadAsiPlugins", "false")
+        # Disable OptiScaler's replacement FG, not the game's native FG.
+        for key, value in {"Enabled":"false", "FGInput":"nofg", "FGOutput":"nofg",
+                           "FGNvngxReplacement":"None"}.items():
+            text = engine.set_ini_value(text, "FrameGen", key, value)
+    if game and Path(game.exe).name.casefold() in {"goweday-steam.exe", "goweday.exe"}:
+        # Upstream issue #159: opt out of the UE XeSS input hook on this title.
+        text = engine.set_ini_value(text, "Inputs", "EnableXeSSInputs", "false")
     if mode == "mfg-only":
         text = engine.set_ini_value(text, "DlssNr", "Enabled", "false")
     # The existing preset vocabulary uses numeric toggles and the exact
@@ -157,10 +198,14 @@ def configure(engine, source, saved=None, *, mode="nr-only", mfg_multiplier="aut
         raise t.Refusal("Wilsjo2 settings not parseable: " + str(error)) from error
     return text, dict(parser["DlssNr"]) if parser.has_section("DlssNr") else {}
 
-def check_target(engine, game, baseline, mode):
+def check_target(engine, game, baseline, mode, package_update=False):
     """Do not replace a different provider's installed recipe or unmanaged loader."""
-    t.need(mode == "nr-only", "Wilsjo2 is NR Only until the combined Universal MFG route is verified.")
+    t.need(mode in ("nr-only", "nr-mfg", "mfg-only"), "Unsupported Wilsjo2 feature mode.")
     t.need(game.dlss, "Wilsjo2 requires a compatible game with DLSS.")
+    if mode != "nr-only":
+        t.need(game.dlssg, "Experimental Wilsjo2 plus Universal MFG requires game-native DLSS Frame Generation.")
+        import universal_mfg_provider
+        universal_mfg_provider.check_target(engine, game, baseline, package_update=package_update)
     t.need(getattr(engine, "DESKTOP_PLATFORM", "linux") == "windows",
            "Wilsjo2 on Proton has not been verified.")
     target = game.target_dir

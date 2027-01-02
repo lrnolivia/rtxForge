@@ -52,7 +52,7 @@ def uses_vulkan(row):
             or row.get('install_provider') == 'vulkan-native' and row.get('vulkan_available') is True)
 
 
-def package_for(row, operation, settings):
+def package_for(row, operation, settings, mode=None):
     """The DLSS package a game installs or repairs with: a repair keeps the installed one."""
     default = settings.get('runtime_provider') or 'y4my'
     if uses_vulkan(row) and row.get('installed'):
@@ -66,7 +66,13 @@ def package_for(row, operation, settings):
     if chosen is None and row.get('game'):
         key = identity(row['game'])
         chosen = next((value for path, value in choices.items() if identity(path) == key), None)
-    return chosen if chosen in GAME_PACKAGES else default
+    if chosen in GAME_PACKAGES:
+        return chosen
+    # Keep existing installs on their recorded host when the fresh default
+    # changes; a deliberately selected per-game recipe still wins.
+    if default == 'wilsjo2' and row.get('installed') and row.get('runtime_provider') in GAME_PACKAGES:
+        return row['runtime_provider']
+    return default
 
 
 def route(row, operation, mode, settings):
@@ -78,7 +84,7 @@ def route(row, operation, mode, settings):
     if uses_feeder(row):
         return 'feeder'
     if operation in ('install', 'repair'):
-        return package_for(row, operation, settings)
+        return package_for(row, operation, settings, mode)
     return settings.get('runtime_provider') or 'y4my'
 
 
@@ -133,7 +139,7 @@ def offer_groups(operation, mode, provider, rows, ready, blocked):
         return []
     candidates = [row for row in rows if identity(row['game']) not in ready and not row.get('anti_cheat') and row.get('exe')]
     groups = [('feeder-nr-only', 'nr-only', [row for row in candidates if uses_feeder(row)])]
-    if mode == 'nr-mfg' and provider == 'skynizz':
+    if mode == 'nr-mfg' and provider in ('skynizz','wilsjo2'):
         groups.append(('no-native-dlssg', 'nr-only', [row for row in candidates if not uses_feeder(row)
                                                       and row.get('native_dlss') and not row.get('native_dlssg')]))
         missing = lambda reason: any(word in str(reason or '').casefold() for word in NR_MISSING)

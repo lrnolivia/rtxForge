@@ -125,7 +125,13 @@ def check_target(e, game, baseline, *, package_update=False):
     current = (baseline or {}).get('current') or {}
     installed = ((current.get('archive') or {}).get('release') or {}).get('mfg_component')
     same_owner = package_update and installed and validate(installed)['id'] == record['id']
-    t.need(not current or installed == record or same_owner, 'Restore before changing MFG components.')
+    release = (current.get('archive') or {}).get('release') or {}
+    adding_to_nr = (current.get('provider_id') == 'skynizz' and current.get('feature_mode') == 'nr-only'
+                    and release.get('variant') == 'nr-mfg-bridge' and not installed
+                    and not release.get('mfg_native') and release.get('sha256') == e.Y4MY_PROVIDER.get('sha256'))
+    adding_to_nr = adding_to_nr or (current.get('provider_id') == 'wilsjo2' and current.get('feature_mode') == 'nr-only'
+                                     and not installed and release.get('sha256') == e.Y4MY_PROVIDER.get('sha256'))
+    t.need(not current or installed == record or same_owner or adding_to_nr, 'Restore before changing MFG components.')
     if installed:
         return
     target = game.target_dir

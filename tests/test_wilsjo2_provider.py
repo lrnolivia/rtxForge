@@ -31,6 +31,17 @@ class Wilsjo2ArchiveTest(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(t.Refusal):
                 provider.validate(dict(record, **{key:value}))
 
+    def test_mfg_only_omits_neural_kernel_assets_but_retains_shared_loader(self):
+        payload = {"dxgi.dll": b"loader", "OptiScaler/nvfp4/large.bin": b"kernel",
+                   "OptiScaler/libxess.dll": b"shared"}
+        self.assertEqual(provider.select_mode_payload(payload, "mfg-only"), {
+            "dxgi.dll": b"loader", "OptiScaler/libxess.dll": b"shared"})
+        self.assertEqual(provider.select_mode_payload(payload, "nr-mfg"), payload)
+        recipe = provider.recipe(provider.pinned(), "nr-mfg")
+        self.assertEqual(recipe["mfg_component"]["version"], "1.8.2")
+        self.assertEqual(provider.recipe(recipe, "nr-only", recipe["mfg_component"])["mfg_component"],
+                         recipe["mfg_component"])
+
     def test_only_pinned_layout_and_scripts_not_extracted(self):
         with fixture() as z:
             self.assertEqual({name for _,name in provider.members(z)},

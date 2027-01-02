@@ -69,6 +69,10 @@ class LegacyFeederTest(unittest.TestCase):
                 self.assertFalse(review['blocked'], review['blocked'])
                 self.assertEqual(self.case.files(row), before, 'review wrote game files')
                 feeder.execute(review)
+                preset = (directory / 'ReShadePreset.ini').read_text()
+                self.assertIn('DLSS5_MV_PROVIDER=3' if recipe.endswith('d3d10') else 'DLSS5_MV_PROVIDER=5', preset)
+                if not recipe.endswith('d3d10'):
+                    self.assertNotIn('Lumenite_Kernel@', preset)
                 loader = directory / 'dxgi.dll'
                 self.assertEqual(legacy.machine(loader), 0x14c if recipe.startswith('x86') else 0x8664)
                 if legacy.helper(recipe):

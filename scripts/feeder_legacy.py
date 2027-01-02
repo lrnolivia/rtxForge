@@ -316,7 +316,9 @@ def configuration(e, settings, recipe, files):
         control_ini = f.apply_tuning(control_ini, settings)
     if helper(recipe) and overlay_policy.explicit(settings):
         control_ini = overlay_policy.reshade(control_ini, settings)
-    preset = 'Techniques=Lumenite_Kernel@lumenite_Kernel.fx,DLSS5_Feed@DLSS5_Feed.fx\n'
+    # Upstream's built-in vectors are validated on DX11, not DX10; keep the latter's existing motion provider.
+    preset = ('Techniques=Lumenite_Kernel@lumenite_Kernel.fx,DLSS5_Feed@DLSS5_Feed.fx\n[DLSS5_Feed.fx]\nPreprocessorDefinitions=DLSS5_MV_PROVIDER=3\n' if recipe.endswith('d3d10') else
+              'Techniques=DLSS5_Feed@DLSS5_Feed.fx\n[DLSS5_Feed.fx]\nPreprocessorDefinitions=DLSS5_MV_PROVIDER=5\n')
     texts = {'ReShade.ini': root_ini if helper(recipe) else control_ini,
              'ReShadePreset.ini': preset,
              'dlss5-feed.cfg': 'enabled=1\nhost_window=0\nhost_gpu_priority=0\n'}

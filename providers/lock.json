@@ -120,5 +120,24 @@
         "release_size": 1481
       }
     }
+  },
+  "wilsjo2": {
+    "id": "wilsjo2",
+    "family": "wilsjo2",
+    "name": "Wilsjo2 OptiScaler NR",
+    "repo": "wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass",
+    "tag": "v0.10.3.3",
+    "commit": "aec18be1302b45eff6f9de33b04af5935b50c2f8",
+    "archive": "OptiScaler-NR-v0.10.3.3.zip",
+    "url": "https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass/releases/download/v0.10.3.3/OptiScaler-NR-v0.10.3.3.zip",
+    "sha256": "20074ab0efe88ba5b4de1e87d2b70d032385a64ac60183a4dc9d2c1fe74dda99",
+    "release_size": 1127787937,
+    "verified_at": "2027-01-02",
+    "runtime_verified": false,
+    "license": {
+      "url": "https://raw.githubusercontent.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass/aec18be1302b45eff6f9de33b04af5935b50c2f8/LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "release_size": 35149
+    }
   }
 }

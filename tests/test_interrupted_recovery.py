@@ -81,6 +81,35 @@ class InterruptedSessionTest(unittest.TestCase):
         session.rollback()
         self.assertEqual((self.a / 'dxgi.dll').read_bytes(), b'the game ships its own dxgi')
 
+    def test_support_delta_checkpoint_keeps_unchanged_files_and_cleans_new_nested_dir(self):
+        tree = self.a / 'OptiScaler'
+        tree.mkdir()
+        stable = tree / 'stable.dll'
+        stable.write_bytes(b'unchanged component')
+        changed = tree / 'changed.dll'
+        changed.write_bytes(b'before')
+        temporary = tree / '.changed.dll.rtxforge-new'
+        new_dir = tree / 'new'
+        preview = {'support_write_paths': ['OptiScaler/changed.dll', 'OptiScaler/new/nested/new.dll']}
+        paths = engine_bridge.support_checkpoint_paths(self.a, preview, {'status': 'active'})
+        self.assertEqual(set(paths), {changed, temporary, new_dir})
+        session = Session(self.ops)
+        start = session.capture(paths, 'Support delta')
+        changed.write_bytes(b'after')
+        temporary.write_bytes(b'interrupted')
+        (new_dir / 'nested').mkdir(parents=True)
+        (new_dir / 'nested' / 'new.dll').write_bytes(b'new')
+        stamp = stable.stat()
+        session.seal(start)
+        session.rollback()
+        self.assertEqual(changed.read_bytes(), b'before')
+        self.assertFalse(temporary.exists())
+        self.assertFalse(new_dir.exists())
+        self.assertEqual((stable.stat().st_ino, stable.stat().st_mtime_ns), (stamp.st_ino, stamp.st_mtime_ns))
+        self.assertIsNone(engine_bridge.support_checkpoint_paths(self.a, preview, {'status': 'applying'}))
+        with self.assertRaises(t.Refusal):
+            engine_bridge.support_checkpoint_paths(self.a, {'support_write_paths': ['../escape']}, {'status': 'active'})
+
     def test_recovery_is_a_reviewed_row_in_the_service(self):
         self.run_until_crash()
         import desktop_service

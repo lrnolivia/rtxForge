@@ -4224,6 +4224,24 @@ def _optiscaler_tree_delta(target: Path, baseline: dict | None, payload: dict[st
     return sorted(retired, key=str.casefold)
 
 
+def _tree_write_plan(target: Path, payload: dict, retired: list[str] | None, digest) -> list[str] | None:
+    """Exact changed support leaves, not the whole installed component tree.
+
+    None preserves the conservative recovery checkpoint for fresh or interrupted
+    installs. The engine re-derives this plan with fresh hashes before writing.
+    """
+    if retired is None:
+        return None
+    changes = set(retired)
+    for rel, data in payload.items():
+        if not rel.startswith("OptiScaler/"):
+            continue
+        path = _target_member_path(target, rel)
+        if not path.exists() or path.stat().st_size != len(data) or digest(path) != sha256_bytes(data):
+            changes.add(rel)
+    return sorted(changes, key=str.casefold)
+
+
 def _verify_root_payload_refresh_safe(target: Path, baseline: dict, payload: dict[str, bytes], ini_key: str, digest=None, keep=None) -> None:
     """Refuse to overwrite externally changed files rtxEngine already owns.
 
@@ -4642,6 +4660,27 @@ def build_launch_options(chosen_proxy: str, reshade: dict, mfg_proxy: Optional[s
     # path and extra flags changed compatibility in the RC2 library matrix.
     return f'WINEDLLOVERRIDES="{override_value}" %command%'
 
+def _component_inventory(mode, proxy, hashes, archive, mfg):
+    """Record actual installed leaves and independently sourced component pins.
+
+    The shared provider archive is a conservative ownership boundary: bundled
+    libraries are not classified as independently removable without a recipe.
+    """
+    nr = {rel: digest for rel, digest in hashes.items() if rel == NR_RUNTIME_NAME}
+    fg = {}
+    if mfg and mfg.get("id") == "universal":
+        from universal_mfg_provider import PLUGIN, CONTROL, NOTICES
+        component_paths = {PLUGIN, CONTROL, *("OptiScaler/licenses/" + n for n in NOTICES.values())}
+        fg = {rel: digest for rel, digest in hashes.items() if rel in component_paths}
+    shared = {rel: digest for rel, digest in hashes.items() if rel not in nr and rel not in fg}
+    return {
+        "shared": {"consumers": [feature for feature in ("nr", "mfg") if feature in mode.split("-")],
+                   "archive_sha256": archive.get("sha256"), "proxy": proxy, "files": shared},
+        "nr": {"selected": mode != "mfg-only", "files": nr},
+        "mfg": {"selected": mode != "nr-only", "source": dict(mfg or {}), "files": fg},
+    }
+
+
 def install_target(
     game: Game,
     base_payload: dict[str, bytes],
@@ -4669,6 +4708,7 @@ def install_target(
     repair_changed: bool = False,
     package_update: bool = False,
     projection: Optional[dict] = None,
+    expected_tree_writes: Optional[list[str]] = None,
 ) -> dict:
     visual_defaults(nr_strength, mfg_multiplier, sharpening_strength)  # Validate before any mutation.
     # A review reuses hashes of unchanged files; the real install hashes everything afresh.
@@ -5051,6 +5091,10 @@ def install_target(
                                           ini_key, digest, keep)
 
     tree_delta = _optiscaler_tree_delta(target, existing_baseline, payload)
+    tree_writes = _tree_write_plan(target, payload, tree_delta, digest) if dry_run or expected_tree_writes is not None else None
+    if expected_tree_writes is not None:
+        require(tree_writes == expected_tree_writes,
+                "Support component changes differ from the reviewed checkpoint; prepare again.")
     if dry_run:
         stale = stale_owned_proxies(target, chosen_proxy, reshade)
         if projection is not None:
@@ -5060,6 +5104,7 @@ def install_target(
                 "launch_options":build_launch_options(chosen_proxy,reshade),
                 "restored_support_tree":restored_support_tree,
                 "retired_support_files":tree_delta or [],
+                "support_write_paths":tree_writes,
                 "repair_changed":list(keep.files) if keep else [],
                 "repair_recorded":list(keep.recorded) if keep else [],
                 "feature_mode":feature_mode, "effects_enabled":enable_effects,
@@ -5201,8 +5246,12 @@ def install_target(
                 require(dst.is_file() and not dst.is_symlink(), f"Unsafe package file: {rel}")
                 if dst.stat().st_size == len(data) and sha256_file(dst) == installed_hashes[rel]:
                     continue
+                if expected_tree_writes is not None and rel.startswith("OptiScaler/"):
+                    require(rel in expected_tree_writes, f"Support file changed after review: {rel}")
                 if ensure_file_replaceable(dst, f"{game.name} package file"):
                     repaired.append(str(dst))
+            if expected_tree_writes is not None and rel.startswith("OptiScaler/"):
+                require(rel in expected_tree_writes, f"Unreviewed support write: {rel}")
             atomic_write(dst, data, 0o644)
             require(sha256_file(dst) == installed_hashes[rel], f"Write verification failed: {rel}")
 
@@ -5281,6 +5330,7 @@ def install_target(
             },
             "launch_options": launch,
             "installed_hashes": installed_hashes,
+            "components": _component_inventory(feature_mode, chosen_proxy, installed_hashes, archive_meta, mfg_component),
             "stale_proxies_removed": stale_proxies,
             "provider_paths_relinquished": relinquished_provider_paths,
             "permission_repairs": repaired,

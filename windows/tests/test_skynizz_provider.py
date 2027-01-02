@@ -610,19 +610,36 @@ mfg_control=(modular/universal_mfg_provider.CONTROL)
 saved=json.loads(mfg_control.read_bytes());saved['multiplier']=4;mfg_control.write_text(json.dumps(saved))
 mfg_before=mfg_control.read_bytes()
 initial=module(service.config).load_baseline(modular)
-run(service.prepare([scan(modular)],'nr-mfg','install',visual_settings=modular_settings | {'mfg_multiplier':2}))
+from operation_session import Session
+original_capture=Session.capture
+captured=[]
+def capture_reviewed(self,paths,*a,**kw):
+    captured.append(list(paths))
+    return original_capture(self,paths,*a,**kw)
+with patch.object(Session,'capture',capture_reviewed):
+    run(service.prepare([scan(modular)],'nr-mfg','install',visual_settings=modular_settings | {'mfg_multiplier':2}))
+assert captured and not any(p == modular/'OptiScaler' or p == plugin for p in captured[-1]),captured
 assert (modular/'nvngx_dlssnr.dll').is_file()
+groups=baseline(modular)['components']
+assert groups['nr']['selected'] and groups['mfg']['selected']
+assert groups['nr']['files']=={'nvngx_dlssnr.dll':baseline(modular)['installed_hashes']['nvngx_dlssnr.dll']}
+assert universal_mfg_provider.PLUGIN in groups['mfg']['files']
+assert 'dxgi.dll' in groups['shared']['files']
+assert set(groups['shared']['files']) | set(groups['nr']['files']) | set(groups['mfg']['files']) == set(baseline(modular)['installed_hashes'])
 assert (plugin.stat().st_ino,plugin.stat().st_mtime_ns)==(plugin_before.st_ino,plugin_before.st_mtime_ns)
 assert mfg_control.read_bytes()==mfg_before
 assert scan(modular)['mfg_multiplier']==4
 assert module(service.config).load_baseline(modular)['created_utc']==initial['created_utc']
-run(service.prepare([scan(modular)],'mfg-only','install',visual_settings=modular_settings))
+with patch.object(Session,'capture',capture_reviewed):
+    run(service.prepare([scan(modular)],'mfg-only','install',visual_settings=modular_settings))
+assert not any(p == modular/'OptiScaler' or p == plugin for p in captured[-1]),captured
 assert not (modular/'nvngx_dlssnr.dll').exists()
+assert not baseline(modular)['components']['nr']['selected'] and not baseline(modular)['components']['nr']['files']
 assert (plugin.stat().st_ino,plugin.stat().st_mtime_ns)==(plugin_before.st_ino,plugin_before.st_mtime_ns)
 assert mfg_control.read_bytes()==mfg_before
 run(service.prepare([scan(modular)],'mfg-only','uninstall',visual_settings=modular_settings))
 assert files(modular)==modular_before
-checks.append('compatible feature transitions preserve Universal MFG bytes, tuning, and original baseline')
+checks.append('compatible feature transitions preserve Universal MFG bytes, tuning, original baseline and skip its rollback copies')
 # Wilsjo2's verified package is exercised with fixture bytes, never executed.
 import wilsjo2_provider as wilsjo
 wilsjo_game=game('Wilsjo2Candidate')

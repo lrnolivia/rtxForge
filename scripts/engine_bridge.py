@@ -845,6 +845,31 @@ def undo_game(e,session,checkpoint,result):
         return False
     return True
 
+def support_checkpoint_paths(target, preview, baseline):
+    """Narrow healthy provider checkpoints to exactly reviewed support writes.
+
+    The whole tree remains a recovery boundary for fresh/interrupted installs.
+    Capture new parent directories and atomic-write temporary files as well:
+    recovery must remove these if the process stops between mkdir and rename.
+    """
+    if (baseline.get('status') != 'active' or baseline.get('pending_install')
+            or baseline.get('provider_relinquish') or preview.get('support_write_paths') is None):
+        return None
+    root = target / 'OptiScaler'
+    paths = []
+    for rel in preview['support_write_paths']:
+        t.need(rel.startswith('OptiScaler/') and not rel.endswith('/'), 'Invalid reviewed support path')
+        path = t.safe(target / t.relative(rel))
+        t.need(path.is_relative_to(root), 'Support write outside its provider boundary')
+        if not path.parent.exists():
+            while path.parent != target and not path.parent.exists():
+                path = path.parent
+            paths.append(path)
+        else:
+            paths.extend([path, path.with_name('.' + path.name + '.rtxforge-new')])
+    return paths
+
+
 def execute(review):
     import nr_install
     e=review['engine'];results=[]
@@ -864,6 +889,7 @@ def execute(review):
             g=item['game'];total=len(review['plans'])
             def report(stage,part):ui.progress(stage,game=g.name,current=index,total=total,fraction=(index-1+part)/total)
             report('Checking game files',0)
+            support = None
             try:
                 t.need(fingerprint(e,g)==item['fingerprint'],'Game or baseline changed since preview; prepare again')
                 split_restore=item.get('split_render_restore')
@@ -871,9 +897,17 @@ def execute(review):
                 if session:
                     baseline=e.load_baseline(g.target_dir) or {}
                     names=set(item['preview'].get('files',[]))|set(item['preview'].get('remove',[]))|set(baseline.get('managed_paths',[]))|set(baseline.get('originals',{}))|set(item.get('paths',[]))
+                    support = None
                     if review['operation']=='reset':names={p.name for p in g.target_dir.iterdir() if p.name.lower()=='optiscaler.ini'}
+                    elif review['operation'] in ('install','repair') and not any(item.get(k) for k in ('adopt','retire','before_game','after_game','linux_setup','linux_setup_remove','retire_only')):
+                        support = support_checkpoint_paths(g.target_dir, item['preview'], baseline)
+                        if support is not None:
+                            names={n for n in names if n.rstrip('/').casefold()!='optiscaler' and not n.casefold().startswith('optiscaler/')}
+                        else:names.add('OptiScaler')
                     else:names.add('OptiScaler')
                     paths=[g.target_dir/name for name in names]+[e.state_dir_for(g.target_dir),g.target_dir/cross_os.MARKER,g.target_dir/cross_os.SHARED]
+                    if support is not None:
+                        paths.extend(support)
                     paths.extend(item.get('extra_checkpoint_paths', []))
                     paths.extend(nr_install.package_restore_paths(split_restore))
                     if split := item.get('split_render'):
@@ -957,7 +991,7 @@ def execute(review):
                     reviewed_settings = item.get('settings') or {}
                     e.OVERLAY_UI = (overlay_settings.effective(reviewed_settings, str(g.root))
                                     if not package_update and overlay_policy.explicit(reviewed_settings) else None)
-                    record=e.install_target(g,item.get('payload',review['payload']),item.get('meta',review['meta']),'ada',nr_runtime_payload=item.get('nr',review['nr']),nr_runtime_meta=item.get('nrmeta',review['nrmeta']),feature_mode=review['mode'],enable_effects=review['enable_effects'],nr_on_launch=review.get('nr_on_launch'),native_mfg_fallback=review.get('native_mfg_fallback',False),nr_strength=review['nr_strength'],mfg_multiplier=review['mfg_multiplier'],sharpening_strength=review['sharpening_strength'],feature_controls=review.get('feature_controls'),preserve_visual_settings=not review.get('apply_requested_presets',False),repair_changed=review['operation']=='repair' and not package_update,package_update=package_update)
+                    record=e.install_target(g,item.get('payload',review['payload']),item.get('meta',review['meta']),'ada',nr_runtime_payload=item.get('nr',review['nr']),nr_runtime_meta=item.get('nrmeta',review['nrmeta']),feature_mode=review['mode'],enable_effects=review['enable_effects'],nr_on_launch=review.get('nr_on_launch'),native_mfg_fallback=review.get('native_mfg_fallback',False),nr_strength=review['nr_strength'],mfg_multiplier=review['mfg_multiplier'],sharpening_strength=review['sharpening_strength'],feature_controls=review.get('feature_controls'),preserve_visual_settings=not review.get('apply_requested_presets',False),repair_changed=review['operation']=='repair' and not package_update,package_update=package_update,expected_tree_writes=item['preview']['support_write_paths'] if support is not None else None)
                     import offline_routes
                     if route := offline_routes.reviewed_route(item['row']):
                         baseline=e.load_baseline(g.target_dir)

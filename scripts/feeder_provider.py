@@ -876,7 +876,7 @@ def download_stack(e):
     t.need(set(files) == set(spec['assets']), 'The downloaded Feeder package is incomplete. Retry the download.')
     defaults = {
         'ReShade.ini': '[GENERAL]\nEffectSearchPaths=.\\reshade-shaders\\Shaders\\**\nTextureSearchPaths=.\\reshade-shaders\\Textures\\**\nPresetPath=.\\ReShadePreset.ini\n[RenoDX.DLSS5]\nNeuralUplift=0\n',
-        'ReShadePreset.ini': 'Techniques=Lumenite_Kernel@lumenite_Kernel.fx,DLSS5_Feed@DLSS5_Feed.fx\nTechniqueSorting=Lumenite_Kernel@lumenite_Kernel.fx,DLSS5_Feed@DLSS5_Feed.fx\n[DLSS5_Feed.fx]\nPreprocessorDefinitions=DLSS5_MV_PROVIDER=3\n',
+        'ReShadePreset.ini': 'Techniques=DLSS5_Feed@DLSS5_Feed.fx\nTechniqueSorting=DLSS5_Feed@DLSS5_Feed.fx\n[DLSS5_Feed.fx]\nPreprocessorDefinitions=DLSS5_MV_PROVIDER=5\n',
     }
     for name, text in defaults.items():
         raw = text.encode('utf-8'); path = t.safe(e.STATE_ROOT / 'feeder-cache' / t.sha(raw))

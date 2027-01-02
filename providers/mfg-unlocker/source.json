@@ -2,30 +2,48 @@
   "schema": 1,
   "id": "mfg-unlocker",
   "name": "Universal MFG Unlocker",
-  "version": "1.7.0",
+  "version": "1.8.2",
   "repo": "dashdogy/MFG-Unlocker",
-  "tag": "v1.7.0",
-  "commit": "b97deee1ea58d9b3d8b318041c89d6f9d27eb959",
-  "url": "https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.0/MFGUnlocker-v1.7.0.zip",
-  "archive": "MFGUnlocker-v1.7.0.zip",
-  "release_size": 4842619,
-  "sha256": "5bd19d03288e1ece1d0bb2030ac072b36758045028da192044dcaad73fd901dd",
+  "tag": "v1.8.2",
+  "commit": "1f02ce2b23b32855deae0174b1b5995e3531b483",
+  "url": "https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.8.2/MFGUnlocker-v1.8.2.zip",
+  "archive": "MFGUnlocker-v1.8.2.zip",
+  "release_size": 7198261,
+  "sha256": "b8cd74e4aed75478e0a93e81e66c26fcb3e4ee22ea4533e3d95df4b2f16c1a35",
   "files": {
     "MFGUnlocker.dll": {
-      "size": 14445568,
-      "sha256": "e6b6e6b70a6ed3af839c9647a32fc22660ae6b2d655062c5c072246c91fc10c7",
+      "size": 20100096,
+      "sha256": "b61d7f8441a369b2b2c795b73ed4a17d2ca379ed26ab48f45bd31c50a442089a",
       "architecture": "windows-x64"
     }
   },
   "notices": {
-    "LICENSE": { "size": 1071, "sha256": "433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f" },
-    "NOTICE.md": { "size": 1110, "sha256": "5e62fd8b80e448996c61db08e8cfaa623b2152c39172056fede57556ecb6ec8f" }
+    "LICENSE": {
+      "size": 1071,
+      "sha256": "433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f"
+    },
+    "NOTICE.md": {
+      "size": 3067,
+      "sha256": "aea9182df81040a06cfbbaab2a07456ac85b8fa0c7d93e557ec370e309c7c5d5"
+    }
   },
-  "upstream_gpu_support": { "rtx20": "experimental", "rtx30": "supported", "rtx40": "supported", "rtx50": "native-controls" },
+  "upstream_gpu_support": {
+    "rtx20": "experimental",
+    "rtx30": "supported",
+    "rtx40": "supported",
+    "rtx50": "native-controls"
+  },
   "optiscaler": {
     "minimum_major": 10,
     "plugin": "OptiScaler/plugins/MFGUnlocker.asi",
-    "settings": { "Plugins": { "LoadAsiPlugins": "true" }, "FrameGen": { "FGOutput": "nofg" } },
+    "settings": {
+      "Plugins": {
+        "LoadAsiPlugins": "true"
+      },
+      "FrameGen": {
+        "FGOutput": "nofg"
+      }
+    },
     "rtx30_dlssg_output": "experimental"
   },
   "integration_status": "default",
@@ -33,10 +51,22 @@
   "runtime_verified": false,
   "runtime_evidence": [],
   "previous_runtime_evidence": [
-    { "version": "1.6.1", "date": "2026-10-21", "gpu": "RTX 4070", "game": "Halo: Campaign Evolved", "route": "native-dlssg-universal-plugin",
-      "observed": "plugin loaded by OptiScaler; DLSS-G created; native NGX ceiling 1 raised to 3 generated; 4 frames presented per real frame; Dynamic not reported by the game" },
-    { "version": "1.6.1", "date": "2026-10-21", "gpu": "RTX 4070", "game": "CONTROL Resonant", "route": "native-dlssg-universal-plugin",
-      "observed": "plugin loaded by OptiScaler; 4 frames presented per real frame; Dynamic reported supported" }
+    {
+      "version": "1.6.1",
+      "date": "2026-10-21",
+      "gpu": "RTX 4070",
+      "game": "Halo: Campaign Evolved",
+      "route": "native-dlssg-universal-plugin",
+      "observed": "plugin loaded by OptiScaler; DLSS-G created; native NGX ceiling 1 raised to 3 generated; 4 frames presented per real frame; Dynamic not reported by the game"
+    },
+    {
+      "version": "1.6.1",
+      "date": "2026-10-21",
+      "gpu": "RTX 4070",
+      "game": "CONTROL Resonant",
+      "route": "native-dlssg-universal-plugin",
+      "observed": "plugin loaded by OptiScaler; 4 frames presented per real frame; Dynamic reported supported"
+    }
   ],
   "default_promoted": true
 }

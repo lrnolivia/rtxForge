@@ -39,7 +39,7 @@ class UniversalMfgTest(unittest.TestCase):
     def test_pinned_identity_matches_source_and_rejects_changes(self):
         pinned = provider.pinned()
         self.assertEqual(provider.validate(pinned), pinned)
-        self.assertEqual((pinned['version'], pinned['commit']), ('1.7.0', 'b97deee1ea58d9b3d8b318041c89d6f9d27eb959'))
+        self.assertEqual((pinned['version'], pinned['commit']), ('1.8.2', '1f02ce2b23b32855deae0174b1b5995e3531b483'))
         for key, value in [('url', 'https://example.org/MFGUnlocker-v1.6.1.zip'), ('sha256', 'a' * 64),
                            ('commit', 'a' * 40), ('version', '1.6.2'), ('release_size', 1), ('id', 'mfg-unlock')]:
             with self.subTest(key=key), self.assertRaises(t.Refusal):

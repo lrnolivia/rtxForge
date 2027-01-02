@@ -5051,7 +5051,7 @@ def install_target(
     # The MFG components can create these settings at runtime. Track their
     # original bytes even though the install itself does not write them.
     extra_runtime_paths = {"RTXMFG-Universal.json"} if mfg_proxy else set()
-    if mfg_component and mfg_component.get("id") == "mfg-unlock" and mfg_component.get("version") == "1.9.0":
+    if mfg_component and mfg_component.get("id") == "mfg-unlock" and mfg_component.get("version") in ("1.9.0", "2.1.1"):
         extra_runtime_paths.add(ada_mfg_provider.RUNTIME_CONFIG)
     baseline_paths = payload_paths | extra_runtime_paths
     installed_hashes = {rel: sha256_bytes(data) for rel, data in payload.items()}

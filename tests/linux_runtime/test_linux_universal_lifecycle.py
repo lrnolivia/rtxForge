@@ -125,7 +125,7 @@ class LinuxUniversalLifecycleTest(unittest.TestCase):
         self.assertEqual(self.files(), self.before, 'review never writes')
         detail = review['rows'][0]['detail']
         self.assertIn(proton_mfg.LABEL, detail)
-        self.assertIn('Universal MFG 1.7.0', detail)
+        self.assertIn('Universal MFG 1.8.2', detail)
         self.assertTrue(review['plans'][0]['proton_stack']['prerequisites_met'])
         self.assertFalse(review['plans'][0]['proton_stack']['runtime_verified'])
         engine_bridge.execute(review)

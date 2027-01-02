@@ -19,6 +19,8 @@ SECTION = 'RenoDX.MFGUnlock'
 RUNTIME_CONFIG = 'MFGAdaUnlock.ini'
 # Keep earlier releases available for repair and restore of recorded installs.
 KNOWN = {
+    '2.1.1': ('069406c58848c7e30b2ed96481260f4c5c33ec2c',
+              'a1dcce16fad1a1abab30256109b55304cda0eb1ea44b5a898078b321814f3dc4', 16047616),
     '1.4.4': ('3e898157fd59ed9eef65c181619060ddb305c6bd',
               '5a193d86c6f60a7f0f275799d66eef7f14bd0946cdbefd48a3237506c747d5cd', 1199104),
     '1.4.5': ('0fe65579d287581107babe267ee3e48c9135bf8a',

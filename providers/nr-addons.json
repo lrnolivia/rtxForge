@@ -9,9 +9,19 @@
       "section": "RenoDX.DLSS5",
       "route": "feeder",
       "needs_native_dlss": false,
-      "coexist": {"key": "ForeignNr", "value": "observe", "default": "yield"},
-      "beside_optiscaler": {"allowed": false, "reason": "ReShade reloads Lecram while the game starts, and each reload hooks DLSS again, which stops OptiScaler's Ray Reconstruction and frame generation from starting. Use it in games without OptiScaler, with the game's own frame generation."},
-      "on_at_launch": {"key": "NeuralUplift", "value": 1},
+      "coexist": {
+        "key": "ForeignNr",
+        "value": "observe",
+        "default": "yield"
+      },
+      "beside_optiscaler": {
+        "allowed": false,
+        "reason": "ReShade reloads Lecram while the game starts, and each reload hooks DLSS again, which stops OptiScaler's Ray Reconstruction and frame generation from starting. Use it in games without OptiScaler, with the game's own frame generation."
+      },
+      "on_at_launch": {
+        "key": "NeuralUplift",
+        "value": 1
+      },
       "builds": {
         "10.8": {
           "label": "10.8.0 · latest free build",
@@ -23,9 +33,16 @@
             "sha256": "faba7814fa90b6b21786c98a45732dbe80f01fa36745c46324472e14ac0f440d"
           },
           "members": {
-            "renodx-dlss5.addon64": {"size": 7991808, "sha256": "79871879324053d49931a9f8c1865fcb83e8146df4a56b146d7a8a14cc7e70fe"}
+            "renodx-dlss5.addon64": {
+              "size": 7991808,
+              "sha256": "79871879324053d49931a9f8c1865fcb83e8146df4a56b146d7a8a14cc7e70fe"
+            }
           },
-          "model_setting": {"key": null, "verified": false, "note": "The in-game Model version (Default/Old/New) key is not yet identified."}
+          "model_setting": {
+            "key": null,
+            "verified": false,
+            "note": "The in-game Model version (Default/Old/New) key is not yet identified."
+          }
         }
       },
       "settings": {
@@ -46,12 +63,19 @@
       "name": "ShortFuse (RenoDX DLSS)",
       "file": "renodx-dlss.addon64",
       "section": "RENODX-DLSS",
-      "beside_optiscaler": {"allowed": true, "with_optiscaler_nr": true},
+      "beside_optiscaler": {
+        "allowed": true,
+        "with_optiscaler_nr": true
+      },
       "load_early": true,
-      "percent": ["resolution_scale"],
+      "percent": [
+        "resolution_scale"
+      ],
       "route": "reshade",
       "needs_native_dlss": true,
-      "arch": ["x64"],
+      "arch": [
+        "x64"
+      ],
       "builds": {
         "26.1025.0009": {
           "label": "SF 26.1025.0009",
@@ -62,7 +86,10 @@
             "sha256": "9851d9fb959076d94f9877d34dc7cee82ce6591ce0df9a54f9d2a92ccaaa6b9a"
           },
           "members": {
-            "renodx-dlss.addon64": {"size": 3661312, "sha256": "dd5ed7ba6773a6168390f3a53e757f09b563ecdf1a9f4fcdec6dd3129d93bace"}
+            "renodx-dlss.addon64": {
+              "size": 3661312,
+              "sha256": "dd5ed7ba6773a6168390f3a53e757f09b563ecdf1a9f4fcdec6dd3129d93bace"
+            }
           }
         }
       },
@@ -94,20 +121,74 @@
       "builds": {
         "1.8.0": {
           "label": "1.8.0",
-          "default": true,
+          "default": false,
           "archive": {
             "url": "https://github.com/ghostinthecamera/GITC-Uplift/releases/download/v1.8.0/GITC-Uplift-1.8.0.zip",
             "size": 3835456,
             "sha256": "ec72c7f844f831dfaf647c051983a4ee1452582d1deeef0bf6ed6e89a19170d8"
           },
           "members": {
-            "Addons/gitc-uplift.addon64": {"sha256": "3c939d99e22d1039bfc82222fd8dbc432db493d13ccec34efa26ef8cc39bf773"},
-            "Addons/gitc-uplift.addon32": {"sha256": "c5ca5ec8a8568e546ba8a565eb015c76c34358e5d3e44addc4e35a6e53dc9cd6"},
-            "Addons/gitc-uplift-helper64.exe": {"sha256": "fe1afc03bd70682e29b8fd46c3fe1b777609526317571314268c20e2d518e4b7"},
-            "Shaders/Uplift.fx": {"sha256": "04f7d632118072b3709a1ab5700867816f582e2a1be484e1cecd9e1b95557bf7"},
-            "Shaders/UpliftMask.fx": {"sha256": "df89b186d140f28aa27998a524421038aadceb69c8bad9cab24d33bf8d274314"},
-            "LICENSE": {"sha256": "0c6f625ad45e4fd6a1754731afc182ce24d708139bdc6459859673ecdf329b35"},
-            "THIRD_PARTY_NOTICES.md": {"sha256": "4ca96e94a418d4e222aee4b486308c0fbda368b408a02157b6fcba1ce680fdc9"}
+            "Addons/gitc-uplift.addon64": {
+              "sha256": "3c939d99e22d1039bfc82222fd8dbc432db493d13ccec34efa26ef8cc39bf773"
+            },
+            "Addons/gitc-uplift.addon32": {
+              "sha256": "c5ca5ec8a8568e546ba8a565eb015c76c34358e5d3e44addc4e35a6e53dc9cd6"
+            },
+            "Addons/gitc-uplift-helper64.exe": {
+              "sha256": "fe1afc03bd70682e29b8fd46c3fe1b777609526317571314268c20e2d518e4b7"
+            },
+            "Shaders/Uplift.fx": {
+              "sha256": "04f7d632118072b3709a1ab5700867816f582e2a1be484e1cecd9e1b95557bf7"
+            },
+            "Shaders/UpliftMask.fx": {
+              "sha256": "df89b186d140f28aa27998a524421038aadceb69c8bad9cab24d33bf8d274314"
+            },
+            "LICENSE": {
+              "sha256": "0c6f625ad45e4fd6a1754731afc182ce24d708139bdc6459859673ecdf329b35"
+            },
+            "THIRD_PARTY_NOTICES.md": {
+              "sha256": "4ca96e94a418d4e222aee4b486308c0fbda368b408a02157b6fcba1ce680fdc9"
+            }
+          },
+          "model_path": "GITC-Uplift/nvngx_dlssnr.dll"
+        },
+        "2.1.0": {
+          "label": "2.1.0",
+          "default": true,
+          "archive": {
+            "url": "https://github.com/ghostinthecamera/GITC-Uplift/releases/download/v2.1.0/GITC-Uplift-2.1.0.zip",
+            "size": 4020953,
+            "sha256": "f10f4a6d5f6c1b41b19971172d5b69d26cad5ad70afa1e2c2d433097672d73e9"
+          },
+          "members": {
+            "Addons/gitc-uplift.addon64": {
+              "size": 6678528,
+              "sha256": "c8e0dc29acf9165e47f4e94a7bdb2ef8ede78bab11a11d8b0ded2e81c29507eb"
+            },
+            "Addons/gitc-uplift.addon32": {
+              "size": 3093504,
+              "sha256": "df17d51445aec1eb49a625f34467988ad2fc6937f74e32a77424a09da915e445"
+            },
+            "Addons/gitc-uplift-helper64.exe": {
+              "size": 3350528,
+              "sha256": "95709062c8d34477c66c54018117d79291e2629fffdb6482a094a4baf14f1847"
+            },
+            "Shaders/Uplift.fx": {
+              "size": 10219,
+              "sha256": "488512e79ab257b67499bba4351815ccf92f3eef257a39a67cddc9a43c8c7e43"
+            },
+            "Shaders/UpliftMask.fx": {
+              "size": 1401,
+              "sha256": "98c3bfb871d67a6d1ec3a492305b21b45ef46a1667b87060de1823e36bc0c2d2"
+            },
+            "LICENSE": {
+              "size": 1073,
+              "sha256": "473efa28b19a41453e5738019260d4e486b86aa7dfb4a14f9e6a59d53f6360aa"
+            },
+            "THIRD_PARTY_NOTICES.md": {
+              "size": 12754,
+              "sha256": "a77834ce954f243946324603a7710659622a2edb1efb768a7fff7b20f2d5f3b9"
+            }
           },
           "model_path": "GITC-Uplift/nvngx_dlssnr.dll"
         }
@@ -124,7 +205,10 @@
       "label": "Old DLSS 5 (310.8)",
       "builds": {
         "310.8.SF-v2": {
-          "for": ["turing", "ampere"],
+          "for": [
+            "turing",
+            "ampere"
+          ],
           "archive": {
             "url": "https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.8.SF-v2/nvngx_dlssnr_310.8.SF-v2.zip",
             "size": 116693212,
@@ -132,7 +216,9 @@
           }
         },
         "310.8.0-RTX40": {
-          "for": ["ada"],
+          "for": [
+            "ada"
+          ],
           "archive": {
             "url": "https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.8.0-RTX40/nvngx_dlssnr_310.8.0-RTX40.zip",
             "size": 110604522,
@@ -140,7 +226,9 @@
           }
         },
         "310.8.0": {
-          "for": ["blackwell"],
+          "for": [
+            "blackwell"
+          ],
           "archive": {
             "url": "https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.8.0/nvngx_dlssnr_310.8.0.zip",
             "size": 109425288,
@@ -153,14 +241,21 @@
       "label": "New DLSS 5 (310.9.16)",
       "builds": {
         "310.9.16": {
-          "for": ["ada", "blackwell"],
+          "for": [
+            "ada",
+            "blackwell"
+          ],
           "note": "Not yet verified on RTX 20/30 cards.",
           "archive": {
             "url": "https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.9.16/nvngx_dlssnr_310.9.16.zip",
             "size": 192378839,
             "sha256": "dbeb1f2790b5c621887db99b1a56ac8bd5cb35207e8c074cbb806710f7460cab"
           },
-          "file": {"size": 276162560, "sha256": "cdfa6c1ec784867182164c7836f324f087b5c9f374d0c9fe46f54999feabf3ed", "verified": false}
+          "file": {
+            "size": 276162560,
+            "sha256": "cdfa6c1ec784867182164c7836f324f087b5c9f374d0c9fe46f54999feabf3ed",
+            "verified": false
+          }
         }
       }
     }
@@ -170,21 +265,54 @@
       "name": "Characters + world",
       "source": "Community setup: ShortFuse for character detail, the world from Lecram 10.8, or from Skynizz where it runs NR + MFG",
       "environment": {
-        "addon": "lecram", "build": "10.8", "model": "new",
-        "values": {"intensity": 1.0, "style": 0, "local_tone": 0.39, "structure": 0.40, "character": 0.10,
-                   "character_mask": 1, "independent_skin": 1, "ui_correction": 1, "passes": 1, "resolution_scale": 1.0}
+        "addon": "lecram",
+        "build": "10.8",
+        "model": "new",
+        "values": {
+          "intensity": 1.0,
+          "style": 0,
+          "local_tone": 0.39,
+          "structure": 0.4,
+          "character": 0.1,
+          "character_mask": 1,
+          "independent_skin": 1,
+          "ui_correction": 1,
+          "passes": 1,
+          "resolution_scale": 1.0
+        }
       },
       "character": {
-        "addon": "shortfuse", "build": "26.1025.0009", "model": "new",
-        "values": {"intensity": 1.0, "style": 0, "local_tone": 0.60, "structure": 0.60, "character": 0.68,
-                   "character_mask": 1, "passes": 1, "block_hudless": 1, "diffuse_white_nits": 70}
+        "addon": "shortfuse",
+        "build": "26.1025.0009",
+        "model": "new",
+        "values": {
+          "intensity": 1.0,
+          "style": 0,
+          "local_tone": 0.6,
+          "structure": 0.6,
+          "character": 0.68,
+          "character_mask": 1,
+          "passes": 1,
+          "block_hudless": 1,
+          "diffuse_white_nits": 70
+        }
       },
       "beside_runtime_nr": {
         "note": "Beside Skynizz's NR + MFG the second NR pass runs close to a 12 GB card's video memory, so ShortFuse runs at 74% and shares Skynizz's model.",
         "character": {
-          "addon": "shortfuse", "build": "26.1025.0009",
-          "values": {"intensity": 1.0, "style": 0, "local_tone": 0.60, "structure": 0.60, "character": 0.68,
-                     "character_mask": 1, "passes": 1, "block_hudless": 1, "resolution_scale": 0.74}
+          "addon": "shortfuse",
+          "build": "26.1025.0009",
+          "values": {
+            "intensity": 1.0,
+            "style": 0,
+            "local_tone": 0.6,
+            "structure": 0.6,
+            "character": 0.68,
+            "character_mask": 1,
+            "passes": 1,
+            "block_hudless": 1,
+            "resolution_scale": 0.74
+          }
         }
       },
       "verified": true

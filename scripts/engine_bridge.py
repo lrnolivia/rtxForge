@@ -943,8 +943,27 @@ def execute(review):
                 t.need(fingerprint(e,g)==item['fingerprint'],'Game or baseline changed since preview; prepare again')
                 split_restore=item.get('split_render_restore')
                 nr_install.check_package_restore(split_restore)
+                baseline=e.load_baseline(g.target_dir) or {}
+                same_os_record=cross_os.read(g.target_dir) if item['preview'].get('unchanged') else None
+                if (cross_os.THIS_OS=='windows' and review['operation'] in ('install','repair')
+                        and item['preview'].get('unchanged') and same_os_record and same_os_record.get('os')=='windows'
+                        and same_os_record.get('revision')==baseline.get('cross_os_revision')
+                        and not split_restore and not any(item.get(k) for k in
+                            ('adopt','retire','before_game','after_game','linux_setup','linux_setup_remove','retire_only','split_render','extra_checkpoint_paths'))):
+                    import overlay_settings, overlay_policy
+                    reviewed_settings=item.get('settings') or {}
+                    e.OVERLAY_UI=overlay_settings.effective(reviewed_settings,str(g.root)) if overlay_policy.explicit(reviewed_settings) and not package_update else None
+                    record=e.install_target(g,item.get('payload',review['payload']),item.get('meta',review['meta']),'ada',
+                        nr_runtime_payload=item.get('nr',review['nr']),nr_runtime_meta=item.get('nrmeta',review['nrmeta']),
+                        feature_mode=review['mode'],enable_effects=review['enable_effects'],nr_on_launch=review.get('nr_on_launch'),
+                        native_mfg_fallback=review.get('native_mfg_fallback',False),nr_strength=review['nr_strength'],
+                        mfg_multiplier=review['mfg_multiplier'],sharpening_strength=review['sharpening_strength'],
+                        feature_controls=review.get('feature_controls'),preserve_visual_settings=not review.get('apply_requested_presets',False),
+                        repair_changed=review['operation']=='repair' and not package_update,package_update=package_update,
+                        require_noop=True,expected_tree_writes=[])
+                    results.append({'name':g.name,'status':'complete','record':record})
+                    continue
                 if session:
-                    baseline=e.load_baseline(g.target_dir) or {}
                     names=set(item['preview'].get('files',[]))|set(item['preview'].get('remove',[]))|set(baseline.get('managed_paths',[]))|set(baseline.get('originals',{}))|set(item.get('paths',[]))
                     support = None
                     if review['operation']=='reset':names={p.name for p in g.target_dir.iterdir() if p.name.lower()=='optiscaler.ini'}

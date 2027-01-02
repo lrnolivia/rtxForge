@@ -699,6 +699,17 @@ try:
     wsettings |= {'mfg_provider':'universal','mfg_multiplier':3}
     run(service.prepare([scan(wcombo,'skynizz')],'mfg-only','install',visual_settings=wsettings))
     wplugin=wcombo/universal_mfg_provider.PLUGIN
+    # Repeating an identical recipe on a healthy installation performs no
+    # game or per-game baseline/marker rewrites and takes no game checkpoint.
+    wbase=module(service.config).baseline_path(wcombo)
+    wmarker=wcombo/cross_os.MARKER
+    original_capture=Session.capture
+    before_noop={path:(path.stat().st_ino,path.stat().st_mtime_ns) for path in (wbase,wmarker,wplugin)}
+    repeated=service.prepare([scan(wcombo,'skynizz')],'mfg-only','install',visual_settings=wsettings)
+    assert repeated['plans'][0]['preview']['unchanged'],repeated['plans'][0]['preview']
+    with patch.object(Session,'capture',side_effect=AssertionError('redundant game checkpoint')):
+        run(repeated)
+    assert before_noop=={path:(path.stat().st_ino,path.stat().st_mtime_ns) for path in before_noop}
     assert wplugin.is_file() and not (wcombo/'nvngx_dlssnr.dll').exists()
     assert not (wcombo/'OptiScaler/nvfp4/fp8/fixture.sm89.cubin').exists()
     assert 'FGOutput=dlssg' in (wcombo/'OptiScaler.ini').read_text()

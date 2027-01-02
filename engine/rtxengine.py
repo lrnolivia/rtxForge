@@ -4713,6 +4713,7 @@ def install_target(
     package_update: bool = False,
     projection: Optional[dict] = None,
     expected_tree_writes: Optional[list[str]] = None,
+    require_noop: bool = False,
 ) -> dict:
     visual_defaults(nr_strength, mfg_multiplier, sharpening_strength)  # Validate before any mutation.
     # A review reuses hashes of unchanged files; the real install hashes everything afresh.
@@ -5118,8 +5119,31 @@ def install_target(
     if expected_tree_writes is not None:
         require(tree_writes == expected_tree_writes,
                 "Support component changes differ from the reviewed checkpoint; prepare again.")
+    stale = stale_owned_proxies(target, chosen_proxy, reshade) if dry_run or require_noop else []
+    no_change = False
+    if (dry_run or require_noop) and (existing_baseline or {}).get("status") == "active":
+        previous = prior_record.get("installed_hashes") or {}
+        # Only a byte-identical current recipe may avoid game and state writes.
+        # A missing or drifted file, older state schema, changed config or
+        # changed runtime route falls back to the full reviewed transaction.
+        no_change = (
+            not mode_transition and not stale and not tree_writes
+            and not existing_baseline.get("pending_install") and not existing_baseline.get("provider_relinquish")
+            and not (keep and (keep.files or keep.recorded))
+            and prior_record.get("components") is not None
+            and prior_record.get("provider_id") == Y4MY_PROVIDER.get("id")
+            and prior_record.get("archive") == archive_meta
+            and prior_record.get("proxy") == chosen_proxy
+            and prior_record.get("launch_options") == build_launch_options(chosen_proxy, reshade, mfg_proxy)
+            and (nr_on_launch is None or prior_record.get("nr_on_launch") == nr_on_launch)
+            and previous == {rel: sha256_bytes(data) for rel, data in payload.items()}
+            and all((path := _target_member_path(target, rel)).is_file()
+                    and digest(path) == expected for rel, expected in previous.items())
+        )
+    if require_noop:
+        require(no_change, "The reviewed no-change installation is no longer current; prepare again.")
+        return {**prior_record, "unchanged": True}
     if dry_run:
-        stale = stale_owned_proxies(target, chosen_proxy, reshade)
         if projection is not None:
             projection.update(payload=payload, remove=stale, proxy=chosen_proxy,
                               provider=Y4MY_PROVIDER.get("id", "y4my"), mode=feature_mode)
@@ -5128,6 +5152,7 @@ def install_target(
                 "restored_support_tree":restored_support_tree,
                 "retired_support_files":tree_delta or [],
                 "support_write_paths":tree_writes,
+                "unchanged":bool(no_change),
                 "repair_changed":list(keep.files) if keep else [],
                 "repair_recorded":list(keep.recorded) if keep else [],
                 "feature_mode":feature_mode, "effects_enabled":enable_effects,

@@ -4779,7 +4779,7 @@ def install_target(
         native_mfg_fallback = bool(recorded_policy.get("native_mfg_fallback"))
         nr_on_launch = None
         mfg_multiplier = recorded_policy.get("mfg_multiplier") or mfg_multiplier
-    keep = _RepairKeeper(target, dry_run) if repair_changed and existing_baseline else None
+    keep = _RepairKeeper(target, dry_run or require_noop) if repair_changed and existing_baseline else None
     if existing_baseline:
         status = existing_baseline.get("status")
         require(
@@ -4792,7 +4792,7 @@ def install_target(
             f"Previous restore/uninstall is still pending for {game.name}. "
             "Retry restore/uninstall before installing again.",
         )
-        verify_baseline_integrity(target, existing_baseline, adopt_legacy=not dry_run, digest=digest)
+        verify_baseline_integrity(target, existing_baseline, adopt_legacy=not (dry_run or require_noop), digest=digest)
         _verify_optiscaler_tree_refresh_safe(target, existing_baseline, digest, keep)
     if existing_baseline and Y4MY_PROVIDER.get("family", Y4MY_PROVIDER.get("id")) == "dlss-unlocked":
         prior_mode = (existing_baseline.get("current") or {}).get("feature_mode")

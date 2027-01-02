@@ -948,6 +948,7 @@ def execute(review):
                 if (cross_os.THIS_OS=='windows' and review['operation'] in ('install','repair')
                         and item['preview'].get('unchanged') and same_os_record and same_os_record.get('os')=='windows'
                         and same_os_record.get('revision')==baseline.get('cross_os_revision')
+                        and cross_os.intact(g.target_dir,same_os_record)
                         and not split_restore and not any(item.get(k) for k in
                             ('adopt','retire','before_game','after_game','linux_setup','linux_setup_remove','retire_only','split_render','extra_checkpoint_paths'))):
                     import overlay_settings, overlay_policy

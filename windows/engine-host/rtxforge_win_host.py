@@ -371,7 +371,7 @@ def _scan(params):
     for row, verdict in zip(rows, checked):
         row['package_blocked'] = row.get('blocked', '')
         row['skynizz_blocked'] = verdict.get('blocked', '')
-        if params.get('runtime_provider') == 'skynizz':
+        if params.get('runtime_provider') in ('skynizz','wilsjo2'):
             row.update(verdict)
     # Linux LibraryMedia.steam_art: the signed-in account's custom grid
     # (Non-Steam games matched through shortcuts.vdf), then Steam's cache.

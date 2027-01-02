@@ -111,7 +111,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>NR Only requires DLSS-Unlocked or a custom package (provider rule).</summary>
-    public bool NrOnlyAvailable => Settings.RuntimeProvider is "dlss-unlocked" or "custom" or "skynizz" or "feeder";
+    public bool NrOnlyAvailable => Settings.RuntimeProvider is "dlss-unlocked" or "custom" or "skynizz" or "feeder" or "wilsjo2";
 
     void ApplyAppAccent() => AccentResources.ApplyApp(Settings, RootGrid.ActualTheme == ElementTheme.Dark);
 

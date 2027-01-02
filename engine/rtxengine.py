@@ -2463,7 +2463,13 @@ def _reset_visual_settings(game: Game, *, dry_run: bool = False, nr_strength: st
     require(ini.is_file() and not ini.is_symlink(), "Managed OptiScaler.ini is missing or linked; repair first")
     require(not _running_processes_under_root(game.root), "Close this game before resetting its settings")
     original = ini.read_bytes()
-    if current.get("provider_id") == "skynizz":
+    if current.get("provider_id") == "wilsjo2":
+        import wilsjo2_provider
+        text, nr_values = wilsjo2_provider.configure(_ENGINE_MODULE, original,
+            saved=original if feature_controls is not None else None, mode=mode,
+            nr_strength=visual_defaults(nr_strength)["DlssNr"]["Intensity"], controls=feature_controls)
+        values = {"DlssNr": nr_values}
+    elif current.get("provider_id") == "skynizz":
         import skynizz_provider
         text, nr_values = skynizz_provider.configure(_ENGINE_MODULE, original, saved=original if feature_controls is not None else None,
             mode=mode, mfg_multiplier=mfg_multiplier, game=game, controls=feature_controls)
@@ -2534,6 +2540,10 @@ def _reset_visual_settings(game: Game, *, dry_run: bool = False, nr_strength: st
     if feature_controls is not None and current.get('provider_id') == 'skynizz':
         record['feature_controls'] = dict(feature_controls)
         record['launch_options'] = 'NR, frame generation and image tuning preset' + (' · NR starts on' if feature_controls.get('enabled') else ' · NR starts off')
+    if current.get("provider_id") == "wilsjo2":
+        unsupported = wilsjo2_provider.unsupported_controls(feature_controls)
+        record["launch_options"] = "Wilsjo2 NR settings saved; restart game to apply. Live control unavailable."
+        if unsupported: record["launch_options"] += " Unsupported controls: " + ", ".join(unsupported)
     if dry_run or not record["changed"]:
         return record
     backup_dir = _validated_state_dir(target) / "settings-resets" / str(time.time_ns())
@@ -4663,6 +4673,7 @@ def install_target(
     visual_defaults(nr_strength, mfg_multiplier, sharpening_strength)  # Validate before any mutation.
     # A review reuses hashes of unchanged files; the real install hashes everything afresh.
     digest = sha256_file_cached if dry_run else sha256_file
+    is_wilsjo2 = Y4MY_PROVIDER.get("id") == "wilsjo2"
     is_skynizz = Y4MY_PROVIDER.get("id") == "skynizz"
     is_skynizz_bridge = is_skynizz and Y4MY_PROVIDER.get("variant") == "nr-mfg-bridge"
     mfg_component = Y4MY_PROVIDER.get("mfg_component") if is_skynizz_bridge else None
@@ -4671,7 +4682,7 @@ def install_target(
         desktop_platform = getattr(_ENGINE_MODULE, "DESKTOP_PLATFORM", "windows" if os.name == "nt" else "linux")
         skynizz_provider.require_mode(desktop_platform, feature_mode, native_mfg_fallback, bridge=is_skynizz_bridge,
                                       proton=getattr(_ENGINE_MODULE, "PROTON_STACK", None))
-    require(game.eligible or (is_skynizz and feature_mode == "nr-only" and game.exe and game.dlss and anti_cheat_allowed(game)),
+    require(game.eligible or ((is_skynizz or is_wilsjo2) and feature_mode == "nr-only" and game.exe and game.dlss and anti_cheat_allowed(game)),
             f"Game is not eligible: {game.name} ({game.reason})")
     require(game.target_dir is not None and game.exe is not None, "Missing game target")
     running = _running_processes_under_root(game.root.resolve())
@@ -4725,6 +4736,9 @@ def install_target(
         prior_mode = (existing_baseline.get("current") or {}).get("feature_mode")
         require(prior_mode in (None, feature_mode), "Uninstall before changing DLSS-Unlocked pipelines")
     restored_support_tree = False
+    if is_wilsjo2:
+        import wilsjo2_provider
+        wilsjo2_provider.check_target(_ENGINE_MODULE, game, existing_baseline, feature_mode)
     if is_skynizz:
         restored_support_tree = skynizz_provider.check_target(_ENGINE_MODULE, game, existing_baseline, package_update=package_update)
     reshade = detect_reshade(target)
@@ -4854,7 +4868,7 @@ def install_target(
     # because a global runtime was supplied for other games in the batch.
     # Frozen DLSS-Unlocked MFG recipe: update only existing native runtime files.
     # create_baseline below backs up every replacement before the first write.
-    require(feature_mode != "nr-only" or is_skynizz or Y4MY_PROVIDER.get("family", Y4MY_PROVIDER.get("id")) == "dlss-unlocked",
+    require(feature_mode != "nr-only" or is_skynizz or is_wilsjo2 or Y4MY_PROVIDER.get("family", Y4MY_PROVIDER.get("id")) == "dlss-unlocked",
             "NR Only is currently available with DLSS-Unlocked")
     if Y4MY_PROVIDER.get("family", Y4MY_PROVIDER.get("id")) == "dlss-unlocked" and feature_mode == "mfg-only" and native_mfg_fallback:
         # Explicit, opt-in fallback only. The normal route leaves the game's
@@ -4937,7 +4951,12 @@ def install_target(
     if clean_config:
         ini_source = payload[ini_key]
         saved_ini = None
-    if is_skynizz:
+    if is_wilsjo2:
+        text, nr_tuning = wilsjo2_provider.configure(_ENGINE_MODULE, ini_source, saved_ini,
+            mode=feature_mode, nr_strength=visual_defaults(nr_strength)["DlssNr"]["Intensity"],
+            controls=feature_controls if saved_ini is None or not preserve_visual_settings else None)
+        visual_tuning = {"DlssNr": nr_tuning}
+    elif is_skynizz:
         text, nr_tuning = skynizz_provider.configure(_ENGINE_MODULE, ini_source, saved_ini, mode=feature_mode, mfg_multiplier=mfg_multiplier, game=game,
             controls=feature_controls if saved_ini is None or not preserve_visual_settings else None)
         if mfg_component and mfg_component.get("id") != "universal":
@@ -5211,13 +5230,19 @@ def install_target(
                     "enabled": enable_effects and feature_mode != "nr-only",
                     "activation": "startup" if enable_effects else "manual-after-launch",
                 }
-                if family == "ada" and (not is_skynizz or is_skynizz_bridge) else None
+                if family == "ada" and not is_wilsjo2 and (not is_skynizz or is_skynizz_bridge) else None
             )),
             "nr_runtime": dict(selected_nr_meta or {}),
             "provider_id": Y4MY_PROVIDER.get("id", "y4my"),
             "feature_mode": feature_mode,
             "nr_on_launch": nr_on_launch if nr_on_launch is not None else ((existing_baseline or {}).get('current') or {}).get('nr_on_launch'),
             "nr_profile": ({
+                "enabled": nr_tuning.get("Enabled", "auto").lower() == "true",
+                "activation": "startup" if nr_tuning.get("Enabled", "false").lower() == "true" else "manual-after-launch",
+                "runtime_verified": False, "placement": "pre-sr" if nr_tuning.get("RunBeforeSR") == "true" else "upstream-configured",
+                "working_scale": nr_tuning.get("WorkingScale", "auto"), "passes": nr_tuning.get("Passes", "auto"),
+                "menu_key": "Insert", "mfg": "unmanaged", "control_status": "saved/restart-required",
+            } if is_wilsjo2 else {
                 "enabled": nr_tuning.get("Enabled", "auto").lower() == "true",
                 "activation": "startup" if nr_tuning.get("Enabled", "false").lower() == "true" else "manual-after-launch", "runtime_verified": False,
                 "placement": "pre-sr-with-post-sr-fallback" if nr_tuning.get("PreSr") == "true" else "upstream-configured",
@@ -5246,7 +5271,7 @@ def install_target(
                 "dxgi_spoofing": False,
                 "vulkan_spoofing": False,
                 "upscaler_route": "auto-first-launch",
-                "mfg_route": ("disabled-nr-only" if is_skynizz_bridge and feature_mode == "nr-only" else
+                "mfg_route": ("disabled-nr-only" if is_wilsjo2 or (is_skynizz_bridge and feature_mode == "nr-only") else
                               ("native-dlssg-universal-plugin" if mfg_component.get("id") == "universal" else "native-ada-mfg-unlock-addon") if mfg_component else "native-ada-skynizz-bridge-armed" if is_skynizz_bridge else "unmanaged-skynizz-nr-only" if is_skynizz else
                               ("native-game-dlssg-ada-unlock" if is_dlss_unlocked else "native-ada-y4my-v4-armed") if family == "ada" else "disabled-sm86"),
                 "native_mfg_fallback": bool(native_mfg_fallback) if is_dlss_unlocked else False,

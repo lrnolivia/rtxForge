@@ -119,6 +119,13 @@ def catalog(host=None):
                      'reason':('Requires a compatible local NR model, DirectX 12 with DLSS, and native DLSS Frame Generation for MFG.' if bridge_ready else 'The combined NR + MFG bridge is not included in this app build.') if supported else host.get('reason') or 'Verify a supported NVIDIA system first',
                      'summary':'Recommended. Neural rendering in DirectX 12 games with DLSS, with frame generation from the MFG package you choose.',
                      'recommended':supported and bridge_ready})
+    if host.get('system') == 'Windows':
+        record = locks['wilsjo2']
+        rows.append({'id':'wilsjo2','name':record['name'],'version':record['tag']+' · Experimental NR Only',
+                     'url':'https://github.com/'+record['repo'],'sha256':record['sha256'],
+                     'available':supported,'recommended':False,
+                     'reason':'Windows NR-only candidate; combined MFG and live rtxForge overlay controls are not verified.',
+                     'summary':'Upstream NR with optimized Ada kernels, saved tuning and its own OptiScaler menu. Runtime validation pending.'})
     import vulkan_app
     try:
         vulkan_app.bundled()

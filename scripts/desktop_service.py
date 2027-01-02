@@ -297,7 +297,7 @@ class DesktopService:
                 reason = row.get('executable_error') or 'The installed executable could not be verified'
             elif row.get('installed_on') in cross_os.OPERATING_SYSTEMS and row['installed_on'] != cross_os.THIS_OS:
                 reason = 'Update this installation in rtxForge on ' + ('Windows' if row['installed_on'] == 'windows' else 'Linux')
-            elif provider not in ('skynizz', 'y4my', 'dlss-unlocked', 'feeder', 'vulkan-native'):
+            elif provider not in ('skynizz', 'y4my', 'dlss-unlocked', 'feeder', 'vulkan-native', 'wilsjo2'):
                 reason = 'No published update for this installed package'
             elif mode not in ('nr-only', 'nr-mfg', 'mfg-only'):
                 reason = 'The installed feature mode could not be verified'

@@ -116,7 +116,7 @@ def intact(target, record):
     # Tuning is deliberately edited in-game. It is not the identity of a
     # loader, and must not make the other OS forget a managed installation.
     provider = (record.get('provider') or {}).get('id')
-    mutable = {'OptiScaler.ini'} if provider in ('skynizz', 'dlss-unlocked', 'y4my') else (
+    mutable = {'OptiScaler.ini'} if provider in ('skynizz', 'dlss-unlocked', 'y4my', 'wilsjo2') else (
         {'ReShade.ini', 'ReShadePreset.ini', 'dlss5-feed.cfg', 'host64/ReShade.ini', 'host64/ReShadePreset.ini'}
         if provider == 'feeder' else set())
     checked = []

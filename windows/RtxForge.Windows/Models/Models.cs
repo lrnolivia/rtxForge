@@ -342,7 +342,7 @@ public sealed class ForgeSettings
     [JsonPropertyName("game_packages")] public Dictionary<string, string> GamePackages { get; set; } = [];
     /// <summary>Packages a game can choose on Windows. Feeder NR stays automatic for DX11 games and DX12 games without DLSS,
     /// and confirmed Vulkan games use the Vulkan package automatically.</summary>
-    public static readonly (string Key, string Name)[] GamePackageChoices = [("skynizz", "Skynizz NR"), ("dlss-unlocked", "DLSS-Unlocked")];
+    public static readonly (string Key, string Name)[] GamePackageChoices = [("skynizz", "Skynizz NR"), ("dlss-unlocked", "DLSS-Unlocked"), ("wilsjo2", "Wilsjo2 NR (Experimental)")];
     /// <summary>MFG packages that pair with Skynizz NR, as MfgProvider values.</summary>
     public static readonly (string Key, string Name)[] MfgPackageNames =
         [("universal", "Universal MFG"), ("integrated", "Integrated MFG unlock"), ("mfg-unlock", "MFG Unlock")];

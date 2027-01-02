@@ -56,6 +56,16 @@ def module(config,provider='y4my',mode=None):
 
 def payload(e,config,mode,archive=None):
     p=e.Y4MY_PROVIDER
+    if p.get('id')=='wilsjo2':
+        import wilsjo2_provider
+        t.need(mode=='nr-only' and cross_os.THIS_OS=='windows',
+               'Wilsjo2 is experimental NR Only on Windows; the combined route is not yet verified.')
+        source,notice=wilsjo2_provider.download_only(config,p)
+        data,meta=wilsjo2_provider.load_payload(e,Path(archive) if archive else source,p)
+        t.need(notice.is_file() and not notice.is_symlink() and t.digest(notice)==p['license']['sha256'],
+               'Wilsjo2 license hash mismatch.')
+        data['OptiScaler/licenses/Wilsjo2-LICENSE.txt']=notice.read_bytes()
+        return data,meta
     if p.get('id')=='skynizz':
         bridge=p.get('variant')=='nr-mfg-bridge'
         # Verifying the payload is OS-neutral. Under the Linux opt-in each game is
@@ -712,6 +722,13 @@ def prepare(config,rows,mode,operation,settings,*,package_update=False):
                 check_switch(e,installed_package(baseline),mode)
                 with _without_baseline(e,g) if retired else contextlib.nullcontext():
                     preview=e.install_target(g,target_data,target_meta,'ada',nr_runtime_payload=nr,nr_runtime_meta=nrmeta,feature_mode=mode,enable_effects=True,nr_on_launch=settings.get('nr_on_launch',False) if operation=='install' else None,native_mfg_fallback=bool(settings.get('native_mfg_fallback',False)),nr_strength=strength,mfg_multiplier=multiplier,sharpening_strength=sharpening,feature_controls=controls,preserve_visual_settings=not settings.get("apply_requested_presets",False),dry_run=True,repair_changed=operation=='repair' and not package_update,package_update=package_update,projection=projection if operation=='install' else None)
+                if selected=='wilsjo2':
+                    import wilsjo2_provider
+                    unsupported = wilsjo2_provider.unsupported_controls(controls)
+                    detail = "Wilsjo2 NR Only · settings saved for next launch; in-game rtxForge live controls not supported. Use upstream OptiScaler menu."
+                    if unsupported:
+                        detail += " Unsupported preset controls: " + ", ".join(unsupported)
+                    preview = dict(preview, launch_options=detail + " · " + preview['launch_options'])
                 if selected=='skynizz':
                     model=preview.get('nr_runtime') or {}
                     route='Combined NR + MFG bridge · target runtime validation pending' if mode=='nr-mfg' else 'MFG Only · neural rendering disabled' if mode=='mfg-only' else 'NR Only · requires D3D12/DLSS'

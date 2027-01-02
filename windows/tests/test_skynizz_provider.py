@@ -623,6 +623,35 @@ assert mfg_control.read_bytes()==mfg_before
 run(service.prepare([scan(modular)],'mfg-only','uninstall',visual_settings=modular_settings))
 assert files(modular)==modular_before
 checks.append('compatible feature transitions preserve Universal MFG bytes, tuning, and original baseline')
+# Wilsjo2's verified package is exercised with fixture bytes, never executed.
+import wilsjo2_provider as wilsjo
+wilsjo_game=game('Wilsjo2Candidate')
+wilsjo_before=files(wilsjo_game)
+wilsjo_payload={'dxgi.dll':fixtures.pe(),'OptiScaler.ini':b'[DlssNr]\nEnabled=auto\nRunBeforeSR=auto\nPasses=auto\n',
+                'OptiScaler/nvfp4/fp8/fixture.sm89.cubin':b'fixture kernel'}
+wilsjo.download_only=lambda config,record:(archive,archive)
+wilsjo_original_payload=engine_bridge.payload
+def payload_candidate(e,config,mode,archive=None):
+    if e.Y4MY_PROVIDER.get('id')!='wilsjo2':
+        return wilsjo_original_payload(e,config,mode,archive)
+    assert mode=='nr-only'
+    return wilsjo_payload,dict(wilsjo.pinned(),release=wilsjo.pinned())
+engine_bridge.payload=payload_candidate
+try:
+    wsettings=settings | {'runtime_provider':'wilsjo2','nr_on_launch':True}
+    row=scan(wilsjo_game,'skynizz')
+    run(service.prepare([row],'nr-only','install',visual_settings=wsettings))
+    record=baseline(wilsjo_game)
+    assert record['provider_id']=='wilsjo2' and record['mfg_provider'] is None
+    assert record['nr_profile']['control_status']=='saved/restart-required'
+    assert record['nr_profile']['enabled'] is True
+    assert 'RunBeforeSR=true' in (wilsjo_game/'OptiScaler.ini').read_text()
+    assert (wilsjo_game/'OptiScaler/nvfp4/fp8/fixture.sm89.cubin').is_file()
+    run(service.prepare([scan(wilsjo_game,'skynizz')],'nr-only','uninstall',visual_settings=wsettings))
+    assert files(wilsjo_game)==wilsjo_before
+finally:
+    engine_bridge.payload=wilsjo_original_payload
+checks.append('Wilsjo2 NR-only candidate uses isolated settings, truthful runtime status and restores original hashes')
 collision=game('ExternalCollision');(collision/'nvngx_dlssg.dll').write_bytes(fixtures.pe())
 (collision/'ReShade64.dll').write_bytes(b'unmanaged host');collision_before=files(collision)
 review=service.prepare([scan(collision)],'nr-mfg','install',visual_settings=external_settings)
@@ -729,7 +758,7 @@ class WindowsSkynizzTest(unittest.TestCase):
                                     env=env, capture_output=True, text=True, timeout=180)
             self.assertEqual(result.returncode, 0, result.stderr[-12000:] + result.stdout[-3000:])
             receipt = json.loads(result.stdout.strip().splitlines()[-1])
-            self.assertEqual(receipt['count'], 35)
+            self.assertEqual(receipt['count'], 36)
             print('PASS: ' + '; '.join(receipt['checks']))
 
 

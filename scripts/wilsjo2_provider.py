@@ -68,6 +68,20 @@ def members(source):
     return selected
 
 
+def download_only(config, record):
+    """Cache the immutable source archive and license before a review."""
+    import packages
+    from storage import storage
+    record = validate(record)
+    cache = storage(config, record["release_size"] + MAX_EXPANDED) / "packages" / record["sha256"]
+    archive = packages.download(record["url"], cache / record["archive"],
+                                expected=record["sha256"], size=record["release_size"])
+    notice = record["license"]
+    license_path = packages.download(notice["url"], cache / "Wilsjo2-LICENSE.txt",
+                                     expected=notice["sha256"], size=notice["release_size"])
+    return archive, license_path
+
+
 def load_payload(engine, archive, record):
     record = validate(record)
     archive = Path(archive)
@@ -142,3 +156,24 @@ def configure(engine, source, saved=None, *, mode="nr-only", mfg_multiplier="aut
     except configparser.Error as error:
         raise t.Refusal("Wilsjo2 settings not parseable: " + str(error)) from error
     return text, dict(parser["DlssNr"]) if parser.has_section("DlssNr") else {}
+
+def check_target(engine, game, baseline, mode):
+    """Do not replace a different provider's installed recipe or unmanaged loader."""
+    t.need(mode == "nr-only", "Wilsjo2 is NR Only until the combined Universal MFG route is verified.")
+    t.need(game.dlss, "Wilsjo2 requires a compatible game with DLSS.")
+    t.need(getattr(engine, "DESKTOP_PLATFORM", "linux") == "windows",
+           "Wilsjo2 on Proton has not been verified.")
+    target = game.target_dir
+    current = (baseline or {}).get("current") or {}
+    t.need(not current or current.get("provider_id") == ID, "Restore the installed provider before switching to Wilsjo2.")
+    t.need(not (target / "renodx-dlss5.addon64").exists(), "Another NR consumer is installed.")
+    if not baseline:
+        t.need(not (target / "OptiScaler.ini").exists() and not (target / "OptiScaler").exists(),
+               "Existing OptiScaler runtime is unmanaged; restore it before installing Wilsjo2.")
+
+def supported_controls():
+    return {"enabled","passes","work_scale","intensity","skin","pre_sr","style","structure","tone"}
+
+
+def unsupported_controls(controls):
+    return sorted(set(controls or {}) - supported_controls())

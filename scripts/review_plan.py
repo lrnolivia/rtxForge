@@ -26,7 +26,7 @@ import uuid
 from pathlib import Path
 
 # Packages a game can choose for itself (Settings.GamePackageChoices on Windows).
-GAME_PACKAGES = ('skynizz', 'dlss-unlocked')
+GAME_PACKAGES = ('skynizz', 'dlss-unlocked', 'wilsjo2')
 
 # Second-review offers when a game supports only part of NR + MFG (reason code -> user text).
 REASONS = {
